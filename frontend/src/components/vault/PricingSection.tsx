@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Info, Loader2 } from 'lucide-react';
-import { auth, loginWithGoogle } from '../../firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import type { User } from 'firebase/auth';
+import { Check, Info, Loader2, X, Send } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { loginWithGoogle } from '../../firebase';
+import { useAuth } from '../../context/useAuth';
 import { processPayment } from '../../utils/payment';
+import { API_URL } from '../../utils/api';
 
 type Plan = {
   name: string;
   monthlyPrice: number | string;
   yearlyPrice: number | string;
+  creditsPerMonth: number;
   description: string;
   features: string[];
   popular?: boolean;
@@ -18,31 +20,29 @@ type Plan = {
 };
 
 export default function PricingSection() {
+  const { user, refreshProfile } = useAuth();
   const [isYearly, setIsYearly] = useState(false);
   const [audience, setAudience] = useState<'individual' | 'team'>('individual');
-  const [user, setUser] = useState<User | null>(null);
   const [processingPlan, setProcessingPlan] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubscribe();
-  }, []);
+  // Contact Sales Modal State
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [salesForm, setSalesForm] = useState({ name: '', email: '', company: '', team_size: '5-20', message: '' });
+  const [salesSubmitting, setSalesSubmitting] = useState(false);
 
   const handleBuy = async (plan: Plan) => {
-    if (plan.monthlyPrice === "Custom") {
-      alert("Contact Sales triggered");
+    if (plan.monthlyPrice === 'Custom') {
+      setSalesOpen(true);
       return;
     }
-    
+
     let currentUser = user;
     if (!currentUser) {
       try {
         currentUser = await loginWithGoogle();
-      } catch (err) {
-        console.error("Login required to purchase");
+      } catch {
+        toast.error('Please login to continue purchase.');
         return;
       }
     }
@@ -50,117 +50,132 @@ export default function PricingSection() {
     if (!currentUser) return;
 
     setProcessingPlan(plan.name);
-    
-    // Extract credit amount from features string (naive parser for demo)
-    const creditFeature = plan.features.find(f => f.includes('Vault Credits'));
-    let credits = 1000;
-    if (creditFeature) {
-      if (creditFeature.includes('3000')) credits = 3000;
-      else if (creditFeature.includes('20,000')) credits = 20000;
-    }
 
-    const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
-    
+    const chargeAmount = isYearly ? Number(plan.yearlyPrice) * 12 : Number(plan.monthlyPrice);
+    const totalCredits = isYearly ? plan.creditsPerMonth * 12 : plan.creditsPerMonth;
+
     try {
       const token = await currentUser.getIdToken();
-      const success = await processPayment(Number(price), token, credits);
+      const success = await processPayment(chargeAmount, token, totalCredits, {
+        name: currentUser.displayName,
+        email: currentUser.email,
+      });
       if (success) {
+        await refreshProfile();
         setPaymentSuccess(true);
+        toast.success(`Added ${totalCredits.toLocaleString()} Vault Credits!`);
         setTimeout(() => setPaymentSuccess(false), 5000);
       }
     } catch (e) {
-      console.error("Failed to get token for payment", e);
+      console.error('Failed to process payment', e);
+      toast.error('Payment could not be completed.');
+    } finally {
+      setProcessingPlan(null);
     }
-    
-    setProcessingPlan(null);
+  };
+
+  const handleSalesSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalesSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/api/contact-sales`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(salesForm),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(data.message || 'Inquiry submitted!');
+        setSalesOpen(false);
+        setSalesForm({ name: '', email: '', company: '', team_size: '5-20', message: '' });
+      } else {
+        toast.error(data.error || 'Please fill in all required fields.');
+      }
+    } catch {
+      toast.error('Network error while submitting inquiry.');
+    } finally {
+      setSalesSubmitting(false);
+    }
   };
 
   const individualPlans: Plan[] = [
     {
-      name: "Starter",
+      name: 'Starter',
       monthlyPrice: 499,
       yearlyPrice: 399,
-      description: "Perfect for exploring the Vault.",
+      creditsPerMonth: 1000,
+      description: 'Perfect for exploring the Vault.',
       features: [
-        "1000 AI Vault Credits / month",
-        "Access to all AI Generators",
-        "Remove all Watermarks",
-        "Standard Support"
-      ],
-      popular: false
-    },
-    {
-      name: "Pro",
-      monthlyPrice: 999,
-      yearlyPrice: 799,
-      description: "For professionals needing unlimited power.",
-      features: [
-        "3000 AI Vault Credits / month",
-        "Access to all Static UI Kits",
-        "Advanced Export (PPTX, PDF)",
-        "Early Access to New Tools",
-        "Remove all Watermarks",
-        "Priority Support"
-      ],
-      popular: true
-    },
-    {
-      name: "Creator",
-      monthlyPrice: 5999,
-      yearlyPrice: 4799,
-      description: "Full access including source code.",
-      features: [
-        "20,000 AI Vault Credits / month",
-        "Source Code for UI Kits",
-        "Commercial License *",
-        "Custom Domain Export",
-        "Remove all Watermarks"
+        '1000 AI Vault Credits / month',
+        'Access to all AI Generators',
+        'Remove all Watermarks',
+        'Standard Support',
       ],
       popular: false,
-      disclaimer: "* Commercial License allows use in client projects. Resale as standalone template prohibited. Subject to License Terms."
-    }
+    },
+    {
+      name: 'Pro',
+      monthlyPrice: 999,
+      yearlyPrice: 799,
+      creditsPerMonth: 3000,
+      description: 'For professionals needing full AI + Prompt Vault power.',
+      features: [
+        '3000 AI Vault Credits / month',
+        'Unlocks AI Prompt Vault (126+ Prompts)',
+        'Advanced Export (PPTX, PDF)',
+        'Early Access to New Tools',
+        'Remove all Watermarks',
+        'Priority Support',
+      ],
+      popular: true,
+    },
+    {
+      name: 'Creator',
+      monthlyPrice: 5999,
+      yearlyPrice: 4799,
+      creditsPerMonth: 20000,
+      description: 'Full access including Pro features & high credit volume.',
+      features: [
+        '20,000 AI Vault Credits / month',
+        'Unlocks AI Prompt Vault & All AI Tools',
+        'Commercial License *',
+        'Custom Domain Export',
+        'Remove all Watermarks',
+      ],
+      popular: false,
+      disclaimer:
+        '* Commercial License allows use in client projects. Resale as standalone template prohibited. Subject to License Terms.',
+    },
   ];
 
   const teamPlans: Plan[] = [
     {
-      name: "Startup",
+      name: 'Startup',
       monthlyPrice: 1999,
       yearlyPrice: 1599,
-      description: "For small teams moving fast.",
-      features: [
-        "Up to 3 Team Members",
-        "Shared Unlimited AI Workspace",
-        "Team Collaboration",
-        "Priority Support"
-      ],
-      comingSoon: true
+      creditsPerMonth: 6000,
+      description: 'For small teams moving fast.',
+      features: ['Up to 3 Team Members', 'Shared AI Workspace', 'Team Collaboration', 'Priority Support'],
+      comingSoon: true,
     },
     {
-      name: "Agency",
+      name: 'Agency',
       monthlyPrice: 7999,
       yearlyPrice: 6399,
-      description: "For high-volume client work.",
-      features: [
-        "Up to 10 Team Members",
-        "White-label Exports",
-        "Dedicated Account Manager",
-        "Custom Branding"
-      ],
-      comingSoon: true
+      creditsPerMonth: 25000,
+      description: 'For high-volume client work.',
+      features: ['Up to 10 Team Members', 'White-label Exports', 'Dedicated Account Manager', 'Custom Branding'],
+      comingSoon: true,
     },
     {
-      name: "Enterprise",
-      monthlyPrice: "Custom",
-      yearlyPrice: "Custom",
-      description: "For large organizations.",
-      features: [
-        "Unlimited Seats",
-        "API Access to Vault Models",
-        "SSO Authentication",
-        "SLA Guarantee"
-      ],
-      comingSoon: true
-    }
+      name: 'Enterprise',
+      monthlyPrice: 'Custom',
+      yearlyPrice: 'Custom',
+      creditsPerMonth: 0,
+      description: 'For large organizations.',
+      features: ['Unlimited Seats', 'API Access to Vault Models', 'SSO Authentication', 'SLA Guarantee'],
+      comingSoon: false,
+    },
   ];
 
   const currentPlans = audience === 'individual' ? individualPlans : teamPlans;
@@ -176,7 +191,10 @@ export default function PricingSection() {
 
       <div className="text-center mb-16">
         <h2 className="text-4xl md:text-6xl font-extrabold text-white tracking-tight mb-6 drop-shadow-xl">
-          One Vault. <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Infinite Possibilities.</span>
+          One Vault.{' '}
+          <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">
+            Infinite Possibilities.
+          </span>
         </h2>
         <p className="text-xl text-slate-300 max-w-2xl mx-auto font-medium">
           Choose a plan that scales with you. Upgrade anytime.
@@ -185,38 +203,48 @@ export default function PricingSection() {
 
       {/* Toggles */}
       <div className="flex flex-col items-center gap-8 mb-16">
-        {/* Audience Toggle */}
         <div className="flex bg-white/5 backdrop-blur-xl p-1 rounded-full border border-white/10">
-          <button 
+          <button
             onClick={() => setAudience('individual')}
-            className={`px-8 py-3 rounded-full text-sm font-bold transition-all ${audience === 'individual' ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
+            className={`px-8 py-3 rounded-full text-sm font-bold transition-all ${
+              audience === 'individual'
+                ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
           >
             Individual
           </button>
-          <button 
+          <button
             onClick={() => setAudience('team')}
-            className={`px-8 py-3 rounded-full text-sm font-bold transition-all ${audience === 'team' ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
+            className={`px-8 py-3 rounded-full text-sm font-bold transition-all ${
+              audience === 'team'
+                ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
           >
             Team
           </button>
         </div>
 
-        {/* Billing Toggle */}
         <div className="flex items-center gap-4">
           <span className={`text-sm font-bold ${!isYearly ? 'text-white' : 'text-slate-400'}`}>Monthly</span>
-          <button 
+          <button
             onClick={() => setIsYearly(!isYearly)}
             className="w-14 h-7 bg-white/10 rounded-full p-1 relative transition-colors hover:bg-white/20 border border-white/20"
+            aria-label="Toggle annual billing"
           >
-            <motion.div 
+            <motion.div
               className="w-5 h-5 bg-teal-400 rounded-full shadow-md"
               layout
               animate={{ x: isYearly ? 28 : 0 }}
-              transition={{ type: "spring", stiffness: 500, damping: 30 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
             />
           </button>
           <span className={`text-sm font-bold flex items-center gap-2 ${isYearly ? 'text-white' : 'text-slate-400'}`}>
-            Yearly <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-1 rounded-full border border-teal-500/30">SAVE 20%</span>
+            Yearly{' '}
+            <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-1 rounded-full border border-teal-500/30">
+              SAVE 20%
+            </span>
           </span>
         </div>
         <p className="text-slate-500 text-xs mt-4 font-medium uppercase tracking-widest">
@@ -234,7 +262,9 @@ export default function PricingSection() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.3, delay: index * 0.1 }}
-              className={`relative bg-white/5 backdrop-blur-xl rounded-[2rem] p-8 border ${plan.popular ? 'border-teal-500 shadow-[0_0_40px_rgba(20,184,166,0.2)]' : 'border-white/10'} flex flex-col overflow-hidden group`}
+              className={`relative bg-white/5 backdrop-blur-xl rounded-[2rem] p-8 border ${
+                plan.popular ? 'border-teal-500 shadow-[0_0_40px_rgba(20,184,166,0.2)]' : 'border-white/10'
+              } flex flex-col overflow-hidden group`}
             >
               {plan.comingSoon && (
                 <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-20 flex items-center justify-center rounded-[2rem]">
@@ -243,7 +273,7 @@ export default function PricingSection() {
                   </span>
                 </div>
               )}
-              
+
               {plan.popular && (
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-gradient-to-r from-teal-500 to-blue-500 text-white px-4 py-1 rounded-b-xl text-xs font-bold uppercase tracking-wider">
                   Most Popular
@@ -258,15 +288,17 @@ export default function PricingSection() {
               <div className="mb-8">
                 <div className="flex items-end gap-1">
                   <span className="text-5xl font-extrabold text-white">
-                    {plan.monthlyPrice === "Custom" ? "Custom" : `₹${isYearly ? plan.yearlyPrice : plan.monthlyPrice}`}
+                    {plan.monthlyPrice === 'Custom'
+                      ? 'Custom'
+                      : `₹${isYearly ? plan.yearlyPrice : plan.monthlyPrice}`}
                   </span>
-                  {plan.monthlyPrice !== "Custom" && (
+                  {plan.monthlyPrice !== 'Custom' && (
                     <span className="text-slate-400 font-medium mb-1">/ month</span>
                   )}
                 </div>
-                {isYearly && plan.monthlyPrice !== "Custom" && typeof plan.yearlyPrice === "number" && (
+                {isYearly && plan.monthlyPrice !== 'Custom' && typeof plan.yearlyPrice === 'number' && (
                   <p className="text-teal-400 text-sm mt-2 font-medium">
-                    Billed ₹{plan.yearlyPrice * 12} annually
+                    Billed ₹{(plan.yearlyPrice * 12).toLocaleString()} annually ({(plan.creditsPerMonth * 12).toLocaleString()} credits)
                   </p>
                 )}
               </div>
@@ -289,17 +321,93 @@ export default function PricingSection() {
                 </div>
               )}
 
-              <button 
+              <button
                 onClick={() => handleBuy(plan)}
                 disabled={processingPlan === plan.name}
-                className={`mt-8 w-full py-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${plan.popular ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white hover:shadow-[0_0_20px_rgba(20,184,166,0.4)]' : 'bg-white/10 text-white hover:bg-white/20'} disabled:opacity-50`}
+                className={`mt-8 w-full py-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  plan.popular
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white hover:shadow-[0_0_20px_rgba(20,184,166,0.4)]'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                } disabled:opacity-50`}
               >
-                {processingPlan === plan.name ? <Loader2 className="animate-spin" size={20} /> : (plan.monthlyPrice === "Custom" ? "Contact Sales" : "Get Started")}
+                {processingPlan === plan.name ? (
+                  <Loader2 className="animate-spin" size={20} />
+                ) : plan.monthlyPrice === 'Custom' ? (
+                  'Contact Sales'
+                ) : (
+                  'Get Started'
+                )}
               </button>
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
+
+      {/* Contact Sales Modal */}
+      {salesOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="relative w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-8 shadow-2xl">
+            <button
+              onClick={() => setSalesOpen(false)}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-800"
+            >
+              <X size={20} />
+            </button>
+            <h3 className="text-2xl font-black text-white mb-2">Contact Enterprise Sales</h3>
+            <p className="text-sm text-slate-400 mb-6">Tell us about your team and custom requirements.</p>
+            <form onSubmit={handleSalesSubmit} className="space-y-4">
+              <input
+                type="text"
+                required
+                placeholder="Your Name"
+                value={salesForm.name}
+                onChange={(e) => setSalesForm({ ...salesForm, name: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm"
+              />
+              <input
+                type="email"
+                required
+                placeholder="Work Email"
+                value={salesForm.email}
+                onChange={(e) => setSalesForm({ ...salesForm, email: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Company"
+                  value={salesForm.company}
+                  onChange={(e) => setSalesForm({ ...salesForm, company: e.target.value })}
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Team Size"
+                  value={salesForm.team_size}
+                  onChange={(e) => setSalesForm({ ...salesForm, team_size: e.target.value })}
+                  className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm"
+                />
+              </div>
+              <textarea
+                required
+                rows={3}
+                placeholder="How can we help your team?"
+                value={salesForm.message}
+                onChange={(e) => setSalesForm({ ...salesForm, message: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm resize-none"
+              />
+              <button
+                type="submit"
+                disabled={salesSubmitting}
+                className="w-full py-3.5 bg-gradient-to-r from-teal-500 to-blue-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {salesSubmitting ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
+                {salesSubmitting ? 'Sending...' : 'Submit Inquiry'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

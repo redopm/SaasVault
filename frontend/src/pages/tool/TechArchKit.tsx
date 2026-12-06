@@ -1,26 +1,59 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Sparkles, Download, Copy, Loader2, AlertTriangle, ArrowLeft } from 'lucide-react';
+import {
+  Sparkles,
+  Download,
+  Copy,
+  Loader2,
+  AlertTriangle,
+  ArrowLeft,
+  Code2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  History,
+  ImageDown,
+  Trash2,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import mermaid from 'mermaid';
+import elkLayouts from '@mermaid-js/layout-elk';
 import toast from 'react-hot-toast';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
-import { auth } from '../../firebase';
-import { getIdToken } from 'firebase/auth';
+import { useAuth } from '../../context/useAuth';
+import { API_URL } from '../../utils/api';
 
-const API_URL = import.meta.env.PROD ? '' : 'http://localhost:10001';
+type DiagramType = 'architecture' | 'flowchart' | 'sequence' | 'er';
+
+interface HistoryItem {
+  job_id: string;
+  description: string;
+  diagram_type: DiagramType;
+  mermaid_code: string;
+  refunded: boolean;
+  created_at: string | null;
+}
+
+mermaid.registerLayoutLoaders(elkLayouts);
 
 export default function TechArchKit() {
+  const { user } = useAuth();
   const [description, setDescription] = useState('');
+  const [diagramType, setDiagramType] = useState<DiagramType>('architecture');
   const [isGenerating, setIsGenerating] = useState(false);
   const [mermaidCode, setMermaidCode] = useState<string | null>(null);
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isProcessingRefund, setIsProcessingRefund] = useState(false);
-  
+  const [showCodeEditor, setShowCodeEditor] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+
   const mermaidRef = useRef<HTMLDivElement>(null);
+  const refundedJobsRef = useRef<Set<string>>(new Set());
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,67 +66,99 @@ export default function TechArchKit() {
         primaryBorderColor: '#334155',
         lineColor: '#64748b',
         secondaryColor: '#1e293b',
-        tertiaryColor: '#1e293b'
+        tertiaryColor: '#1e293b',
       },
       flowchart: {
         defaultRenderer: 'elk',
-        curve: 'stepAfter'
+        curve: 'stepAfter',
       },
-      securityLevel: 'loose',
-      fontFamily: 'Inter, sans-serif'
+      securityLevel: 'strict',
+      fontFamily: 'Inter, sans-serif',
     });
   }, []);
 
+  const fetchHistory = useCallback(async () => {
+    if (!user) {
+      setHistory([]);
+      return;
+    }
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_URL}/api/arch-kit/history`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setHistory(data.history || []);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [user]);
+
   useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  const handleRefund = useCallback(
+    async (jobId: string | null) => {
+      if (!jobId || isProcessingRefund || refundedJobsRef.current.has(jobId) || !user) return;
+      refundedJobsRef.current.add(jobId);
+      setIsProcessingRefund(true);
+
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(`${API_URL}/api/arch-kit/refund`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ job_id: jobId, reason: 'parse_error' }),
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          toast.success('Diagram render failed. Your 15 Vault Credits have been refunded.');
+        } else {
+          toast.error(data.error || 'Could not process refund.');
+        }
+      } catch (error) {
+        console.error('Refund error:', error);
+      } finally {
+        setIsProcessingRefund(false);
+      }
+    },
+    [isProcessingRefund, user]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
     const renderMermaid = async () => {
       if (mermaidCode && mermaidRef.current) {
         setRenderError(null);
         try {
           mermaidRef.current.innerHTML = '';
-          const { svg } = await mermaid.render('mermaid-svg-generated', mermaidCode);
-          if (mermaidRef.current) {
-             mermaidRef.current.innerHTML = svg;
+          const renderId = `mermaid-svg-${Date.now()}`;
+          const { svg } = await mermaid.render(renderId, mermaidCode);
+          if (!cancelled && mermaidRef.current) {
+            mermaidRef.current.innerHTML = svg;
           }
         } catch (error) {
-          console.error("Mermaid Render Error:", error);
-          setRenderError("Failed to render diagram. The generated syntax was invalid.");
-          handleRefund();
+          if (cancelled) return;
+          console.error('Mermaid Render Error:', error);
+          setRenderError('Failed to render diagram. You can fix the Mermaid syntax in Code view or try generating again.');
+          if (currentJobId && !showCodeEditor) {
+            handleRefund(currentJobId);
+          }
         }
       }
     };
     renderMermaid();
-  }, [mermaidCode]);
-
-  const handleRefund = async () => {
-    if (isProcessingRefund) return;
-    setIsProcessingRefund(true);
-    
-    try {
-      const user = auth.currentUser;
-      if (!user) return;
-      
-      const token = await getIdToken(user);
-      const response = await fetch(`${API_URL}/api/arch-kit/refund`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ reason: 'parse_error' })
-      });
-      
-      const data = await response.json();
-      if (data.success) {
-        toast.success("Diagram generation failed. Your 15 Vault Credits have been refunded.");
-      } else {
-        toast.error("Failed to refund credits. Please contact support.");
-      }
-    } catch (error) {
-      console.error("Refund error:", error);
-    } finally {
-      setIsProcessingRefund(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [mermaidCode, currentJobId, showCodeEditor, handleRefund]);
 
   const handleGenerate = async () => {
     if (!description.trim() || description.length < 5) {
@@ -101,7 +166,6 @@ export default function TechArchKit() {
       return;
     }
 
-    const user = auth.currentUser;
     if (!user) {
       setIsAuthModalOpen(true);
       return;
@@ -109,37 +173,63 @@ export default function TechArchKit() {
 
     setIsGenerating(true);
     setMermaidCode(null);
+    setCurrentJobId(null);
     setRenderError(null);
+    setZoom(1);
 
     try {
-      const token = await getIdToken(user);
+      const token = await user.getIdToken();
       const response = await fetch(`${API_URL}/api/arch-kit/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ description })
+        body: JSON.stringify({ description, diagram_type: diagramType }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
         if (response.status === 402) {
-          toast.error(data.error);
-          navigate('/user/profile');
+          toast.error(data.error || 'Insufficient Vault Credits.');
+          navigate('/#pricing');
         } else {
           throw new Error(data.error || 'Failed to generate diagram');
         }
       } else {
-        toast.success(`Generated! Deducted ${data.credits_deducted} Credits.`);
+        toast.success(
+          data.credits_deducted > 0
+            ? `Generated! Deducted ${data.credits_deducted} Credits.`
+            : 'Generated (Admin Access)!'
+        );
+        setCurrentJobId(data.job_id || null);
         setMermaidCode(data.mermaid_code);
+        fetchHistory();
       }
     } catch (error: any) {
       console.error(error);
       toast.error(error.message || 'An error occurred during generation.');
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleDeleteHistory = async (jobId: string) => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_URL}/api/arch-kit/history/${jobId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setHistory((prev) => prev.filter((item) => item.job_id !== jobId));
+        toast.success('Diagram removed from history.');
+      }
+    } catch {
+      toast.error('Failed to delete history item.');
     }
   };
 
@@ -151,22 +241,59 @@ export default function TechArchKit() {
   };
 
   const downloadSvg = () => {
-    if (mermaidRef.current) {
-      const svgElement = mermaidRef.current.querySelector('svg');
-      if (svgElement) {
-        const svgData = new XMLSerializer().serializeToString(svgElement);
-        const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
+    const svgElement = mermaidRef.current?.querySelector('svg');
+    if (!svgElement) {
+      toast.error('No SVG found to download.');
+      return;
+    }
+    const svgData = new XMLSerializer().serializeToString(svgElement);
+    const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'architecture_diagram.svg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadPng = () => {
+    const svgElement = mermaidRef.current?.querySelector('svg');
+    if (!svgElement) {
+      toast.error('No diagram found to export.');
+      return;
+    }
+    const svgData = new XMLSerializer().serializeToString(svgElement);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = (img.width || 1200) * scale;
+      canvas.height = (img.height || 800) * scale;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+        const pngUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
-        link.href = url;
-        link.download = 'architecture_diagram.svg';
+        link.href = pngUrl;
+        link.download = 'architecture_diagram.png';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-      } else {
-        toast.error('No SVG found to download.');
       }
-    }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast.error('Failed to export PNG.');
+    };
+    img.src = url;
   };
 
   return (
@@ -174,36 +301,107 @@ export default function TechArchKit() {
       <Helmet>
         <title>Technical Arch Kit | SaaS Vault</title>
       </Helmet>
-      
+
       <VaultNavbar />
-      
+
       <main className="flex-grow pt-24 pb-20 px-6">
-        <div className="max-w-5xl mx-auto space-y-8">
-          
-          <div className="flex items-center space-x-4">
-            <Link to="/" className="p-2 hover:bg-slate-800 rounded-full transition-colors">
-              <ArrowLeft size={24} className="text-slate-400" />
-            </Link>
-            <div>
-              <h1 className="text-3xl font-bold text-white bg-clip-text text-transparent bg-gradient-to-r from-rose-400 to-red-500 flex items-center">
-                <Sparkles className="mr-3 text-rose-400" size={28} />
-                Technical Arch Kit
-              </h1>
-              <p className="text-slate-400 mt-1">Generate Mermaid.js System Architecture diagrams instantly using AI.</p>
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center space-x-4">
+              <Link to="/" className="p-2 hover:bg-slate-800 rounded-full transition-colors">
+                <ArrowLeft size={24} className="text-slate-400" />
+              </Link>
+              <div>
+                <h1 className="text-3xl font-bold text-white bg-clip-text text-transparent bg-gradient-to-r from-rose-400 to-red-500 flex items-center">
+                  <Sparkles className="mr-3 text-rose-400" size={28} />
+                  Technical Arch Kit
+                </h1>
+                <p className="text-slate-400 mt-1">
+                  Generate Mermaid.js System Architecture, Sequence, and ER diagrams instantly using AI.
+                </p>
+              </div>
             </div>
+
+            {user && (
+              <button
+                onClick={() => setShowHistory(!showHistory)}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold text-slate-200 transition-colors"
+              >
+                <History size={16} />
+                History ({history.length})
+              </button>
+            )}
           </div>
+
+          {showHistory && history.length > 0 && (
+            <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4">
+              <h3 className="text-sm font-bold text-slate-300 mb-3">Recent Diagrams</h3>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-60 overflow-y-auto">
+                {history.map((item) => (
+                  <div
+                    key={item.job_id}
+                    className="p-3 bg-slate-900/80 border border-slate-700 rounded-xl flex items-start justify-between gap-2"
+                  >
+                    <button
+                      onClick={() => {
+                        setCurrentJobId(null); // avoid refunding historical loads
+                        setMermaidCode(item.mermaid_code);
+                        setDescription(item.description);
+                        setDiagramType(item.diagram_type || 'architecture');
+                        setShowHistory(false);
+                      }}
+                      className="text-left flex-1 min-w-0"
+                    >
+                      <span className="text-[10px] font-bold uppercase text-rose-400">{item.diagram_type}</span>
+                      <p className="text-xs text-slate-200 truncate">{item.description}</p>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteHistory(item.job_id)}
+                      className="text-slate-500 hover:text-rose-400 p-1"
+                      title="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Input Section */}
             <div className="lg:col-span-1 space-y-4">
               <div className="bg-slate-800/50 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-sm">
-                <label className="block text-sm font-medium text-slate-300 mb-2">
-                  Describe your architecture
-                </label>
+                <label className="block text-sm font-medium text-slate-300 mb-2">Diagram Type</label>
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  {(
+                    [
+                      ['architecture', 'Architecture'],
+                      ['flowchart', 'Flowchart'],
+                      ['sequence', 'Sequence'],
+                      ['er', 'ER Diagram'],
+                    ] as [DiagramType, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setDiagramType(val)}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold border transition-all ${
+                        diagramType === val
+                          ? 'bg-rose-500/20 border-rose-500 text-rose-300'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="block text-sm font-medium text-slate-300 mb-2">Describe your architecture</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. A React frontend connecting to a Node.js API, saving data to MongoDB and using Redis for caching."
+                  placeholder="e.g. A React frontend connecting to a Flask API behind Cloudflare, saving data to Firestore and caching with Redis."
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 text-slate-200 h-48 focus:ring-2 focus:ring-rose-500 focus:border-transparent resize-none"
                   maxLength={3000}
                 />
@@ -211,53 +409,112 @@ export default function TechArchKit() {
                   <span>{description.length}/3000</span>
                   <span className="text-rose-400 font-medium">15 Credits</span>
                 </div>
-                
+
                 <button
                   onClick={handleGenerate}
                   disabled={isGenerating || description.length < 5}
                   className="mt-6 w-full py-3 px-4 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white rounded-xl font-medium transition-all shadow-[0_0_20px_rgba(244,63,94,0.3)] hover:shadow-[0_0_30px_rgba(244,63,94,0.5)] disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center"
                 >
                   {isGenerating ? (
-                    <><Loader2 className="animate-spin mr-2" size={20} /> Generating...</>
+                    <>
+                      <Loader2 className="animate-spin mr-2" size={20} /> Generating...
+                    </>
                   ) : (
-                    <><Sparkles className="mr-2" size={20} /> Generate Diagram</>
+                    <>
+                      <Sparkles className="mr-2" size={20} /> Generate Diagram
+                    </>
                   )}
                 </button>
               </div>
-              
+
               <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4 flex items-start space-x-3 text-sm text-rose-200">
                 <AlertTriangle size={20} className="text-rose-400 flex-shrink-0 mt-0.5" />
-                <p>If the AI generates invalid Mermaid syntax that fails to render, your 15 credits will be <strong>automatically refunded</strong>.</p>
+                <p>
+                  If the AI generates invalid Mermaid syntax that fails to render, your 15 credits are{' '}
+                  <strong>automatically refunded</strong>.
+                </p>
               </div>
             </div>
 
             {/* Output Section */}
             <div className="lg:col-span-2">
-              <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden h-[600px] flex flex-col relative">
-                
+              <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden h-[620px] flex flex-col relative">
                 {/* Toolbar */}
-                <div className="bg-slate-800/80 border-b border-slate-700 p-4 flex justify-between items-center">
+                <div className="bg-slate-800/80 border-b border-slate-700 p-4 flex flex-wrap justify-between items-center gap-2">
                   <h3 className="font-medium text-slate-200">Live Preview</h3>
-                  <div className="flex space-x-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                      disabled={!mermaidCode || !!renderError}
+                      className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-300 disabled:opacity-40"
+                      title="Zoom Out"
+                    >
+                      <ZoomOut size={16} />
+                    </button>
+                    <button
+                      onClick={() => setZoom(1)}
+                      disabled={!mermaidCode || !!renderError}
+                      className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-300 disabled:opacity-40"
+                      title="Reset Zoom"
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                    <button
+                      onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+                      disabled={!mermaidCode || !!renderError}
+                      className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-300 disabled:opacity-40"
+                      title="Zoom In"
+                    >
+                      <ZoomIn size={16} />
+                    </button>
+                    <button
+                      onClick={() => setShowCodeEditor(!showCodeEditor)}
+                      disabled={!mermaidCode}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-40 ${
+                        showCodeEditor ? 'bg-rose-500 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+                      }`}
+                      title="Edit Mermaid Code"
+                    >
+                      <Code2 size={16} /> Code
+                    </button>
                     <button
                       onClick={copyCode}
                       disabled={!mermaidCode || !!renderError}
-                      className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-300 transition-colors disabled:opacity-40"
                       title="Copy Mermaid Code"
                     >
-                      <Copy size={18} />
+                      <Copy size={16} />
+                    </button>
+                    <button
+                      onClick={downloadPng}
+                      disabled={!mermaidCode || !!renderError}
+                      className="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white transition-colors disabled:opacity-40 flex items-center text-xs font-medium"
+                      title="Download PNG"
+                    >
+                      <ImageDown size={16} className="mr-1.5" /> PNG
                     </button>
                     <button
                       onClick={downloadSvg}
                       disabled={!mermaidCode || !!renderError}
-                      className="p-2 bg-rose-500 hover:bg-rose-600 rounded-lg text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                      className="px-3 py-2 bg-rose-500 hover:bg-rose-600 rounded-lg text-white transition-colors disabled:opacity-40 flex items-center text-xs font-medium"
                       title="Download SVG"
                     >
-                      <Download size={18} className="mr-2" />
-                      <span className="text-sm font-medium">Export</span>
+                      <Download size={16} className="mr-1.5" /> SVG
                     </button>
                   </div>
                 </div>
+
+                {/* Live Mermaid Code Editor Split */}
+                {showCodeEditor && mermaidCode !== null && (
+                  <div className="border-b border-slate-700 bg-slate-950 p-3">
+                    <textarea
+                      value={mermaidCode}
+                      onChange={(e) => setMermaidCode(e.target.value)}
+                      rows={6}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 font-mono text-xs text-emerald-300 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    />
+                  </div>
+                )}
 
                 {/* Canvas */}
                 <div className="flex-grow p-6 overflow-auto bg-slate-900/50 relative">
@@ -267,7 +524,7 @@ export default function TechArchKit() {
                       <p>Your generated architecture diagram will appear here.</p>
                     </div>
                   )}
-                  
+
                   {isGenerating && (
                     <div className="absolute inset-0 text-rose-400 flex flex-col items-center justify-center">
                       <Loader2 size={40} className="animate-spin mb-4" />
@@ -285,12 +542,13 @@ export default function TechArchKit() {
                     </div>
                   )}
 
-                  {/* Mermaid Container */}
-                  <div 
-                    ref={mermaidRef} 
-                    className={`min-w-fit min-h-fit w-full flex justify-center transition-opacity duration-500 ${isGenerating || renderError ? 'opacity-0 hidden' : 'opacity-100'}`}
-                  >
-                  </div>
+                  <div
+                    ref={mermaidRef}
+                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+                    className={`min-w-fit min-h-fit w-full flex justify-center transition-all duration-200 ${
+                      isGenerating || renderError ? 'opacity-0 hidden' : 'opacity-100'
+                    }`}
+                  />
                 </div>
               </div>
             </div>
@@ -298,7 +556,11 @@ export default function TechArchKit() {
         </div>
       </main>
 
-      <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onSuccess={() => setIsAuthModalOpen(false)} />
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={() => setIsAuthModalOpen(false)}
+      />
     </div>
   );
 }

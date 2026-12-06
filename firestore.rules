@@ -1,13 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Users can read their own profile/credits; only backend Admin SDK can write.
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
     // Only users can read their own purchases. Only backend can write.
     match /saas_vault_purchases/{purchaseId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.uid;
-      allow write: if false; // Only backend admin SDK can write
+      allow write: if false;
     }
-    
-    // Default fallback for other collections
+
+    // Default fallback for all other collections
     match /{document=**} {
       allow read, write: if false;
     }

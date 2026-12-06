@@ -130,6 +130,8 @@ function ChartTypeSelector({ current, onChange }: { current: string; onChange: (
 }
 
 export default function GenericSlideRenderer({ slide, onUpdate }: Props) {
+  const [addingImage, setAddingImage] = useState(false);
+
   if (!slide) return null;
 
   const handleChange = (field: keyof SlideData, value: any) => onUpdate({ ...slide, [field]: value });
@@ -138,9 +140,6 @@ export default function GenericSlideRenderer({ slide, onUpdate }: Props) {
     a[idx] = val;
     onUpdate({ ...slide, [arr]: a });
   };
-
-  const CHART_COLORS = ['var(--theme-primary,#22d3ee)', '#f59e0b', '#10b981', '#6366f1', '#f43f5e', '#84cc16'];
-  const [addingImage, setAddingImage] = useState(false);
 
   const renderEyebrow = () => {
     if (!slide.tag) return null;
@@ -345,7 +344,7 @@ export default function GenericSlideRenderer({ slide, onUpdate }: Props) {
             <div className="relative z-10 text-center">
               <div className="text-8xl font-black leading-none mb-2" style={T.primary}>
                 {/* Extract the dollar/number from title */}
-                {(slide.title || '').match(/[\$£€][\d.]+[KMB]?/)?.[0] || '$1M'}
+                {(slide.title || '').match(/[$£€][\d.]+[KMB]?/)?.[0] || '$1M'}
               </div>
               <div className="text-sm font-black uppercase tracking-widest mb-6" style={T.muted}>Seeking</div>
               <div className="w-16 h-1 rounded-full mx-auto mb-6" style={T.divider} />

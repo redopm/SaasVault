@@ -1,5 +1,3 @@
-import { THEMES } from './themes';
-
 export interface Template {
   id: string;
   title: string;

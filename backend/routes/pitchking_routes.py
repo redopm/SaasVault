@@ -1,343 +1,59 @@
+import io
 import os
 import json
 import uuid
-import re
-from flask import Blueprint, request, jsonify, send_file, g
 import tempfile
+from flask import Blueprint, request, jsonify, send_file, g
 from firebase_admin import firestore
 from routes.auth import require_auth
+from extensions import limiter
+from utils.credits import deduct_credits_tx, refund_credits_tx
+from utils.gemini_client import generate_text, strip_code_fences
 from utils.pptx_generator import generate_pptx
 
-# Use Google GenAI instead of OpenAI
-from google import genai
-from google.genai import types
-
-pitchking_bp = Blueprint('pitchking', __name__)
+pitchking_bp = Blueprint("pitchking", __name__)
 
 try:
     from database import get_db
-    db = get_db()
-    sessions_collection = db['pitchking_sessions'] if db is not None else None
+    _mongo_db = get_db()
+    sessions_collection = _mongo_db["pitchking_sessions"] if _mongo_db is not None else None
 except Exception:
-    from pymongo import MongoClient
-    MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/ikkish')
-    try:
-        client = MongoClient(MONGO_URI)
-        db = client.get_default_database() if client.get_default_database().name else client['ikkish']
-        sessions_collection = db['pitchking_sessions']
-    except Exception as e:
-        print(f"Error connecting to MongoDB in PitchKing routes: {e}")
-        sessions_collection = None
+    sessions_collection = None
 
-# Gemini Setup
-gemini_api_key = os.getenv("GEMINI_API_KEY2")
-if gemini_api_key:
-    gemini_client = genai.Client(api_key=gemini_api_key)
-else:
-    gemini_client = None
-
-def _generate_deck_html(deck_data, is_free=False, theme='aurora'):
-    watermark_html = ""
-    if is_free:
-        watermark_html = """<div class="absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden"><div class="transform -rotate-12 text-[180px] font-black text-white/5 uppercase tracking-[0.2em] whitespace-nowrap text-center leading-none">MADE WITH PITCHKING<br>FREE TIER</div></div>"""
-
-    # Helper for TAM/SAM/SOM chart data
-    market_data = deck_data.get('market', {})
-    
-    # Helper to parse strings like "$10B" into numbers for Chart.js. E.g. "$10B" -> 10.
-    def parse_metric(val):
-        try:
-            return float(''.join(c for c in str(val) if c.isdigit() or c == '.'))
-        except:
-            return 10
-            
-    tam_val = parse_metric(market_data.get('tam', '100'))
-    sam_val = parse_metric(market_data.get('sam', '50'))
-    som_val = parse_metric(market_data.get('som', '10'))
-    
-    traction_data = deck_data.get('traction', {}).get('metrics', [])
-    traction_labels = [m.get("label", "") for m in traction_data]
-    traction_values = [parse_metric(m.get("value", "0")) for m in traction_data]
-
-    # Dynamic Theme CSS injection
-    if theme == 'minimal_light':
-        bg_css = "background: #ffffff; color: #111827;"
-        card_css = "background: #f3f4f6; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(0,0,0,0.05);"
-        text_color = "#111827"
-        body_color = "#4b5563"
-    elif theme == 'corporate_blue':
-        bg_css = "background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: white;"
-        card_css = "background: rgba(30, 58, 138, 0.7); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);"
-        text_color = "white"
-        body_color = "#bfdbfe"
-    else: # aurora (default)
-        bg_css = "background: radial-gradient(ellipse at top right, #1e293b, #0f172a 60%, #020617); color: white;"
-        card_css = "background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);"
-        text_color = "white"
-        body_color = "#cbd5e1"
+ALL_THEMES = [
+    "aurora", "midnight_vc", "deep_ocean", "obsidian_gold", "crimson_empire",
+    "forest_venture", "silicon_sage", "arctic_light", "corporate_slate",
+    "rose_quartz", "minimal_light", "corporate_blue",
+]
 
 
-    html = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <script src="https://cdn.tailwindcss.com"></script>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700;900&display=swap" rel="stylesheet">
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-            tailwind.config = {{
-                theme: {{
-                    extend: {{
-                        fontFamily: {{
-                            sans: ['Inter', 'sans-serif'],
-                            heading: ['"Space Grotesk"', 'sans-serif'],
-                        }},
-                    }},
-                    colors: {{
-                        slate: {{
-                            850: '#141e33',
-                            900: '#0f172a',
-                            950: '#020617',
-                        }},
-                        cyan: {{
-                            400: '#22d3ee',
-                            500: '#06b6d4',
-                        }}
-                    }}
-                }}
-            }}
-        </script>
-        <style>
-            @page {{ size: 1920px 1080px; margin: 0; }}
-            body {{ 
-                margin: 0; padding: 0; 
-                width: 1920px; height: 1080px; 
-                overflow: hidden; 
-                background: #0f172a;
-            }}
-            .slide {{ 
-                position: relative;
-                width: 1920px; height: 1080px; 
-                page-break-after: always; 
-                padding: 64px; 
-                box-sizing: border-box;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                {bg_css}
-            }}
-            .slide:last-child {{ page-break-after: avoid; }}
-            
-            /* High Contrast Cards */
-            .glass-card {{
-                {card_css}
-                border-radius: 24px;
-                padding: 48px;
-                position: relative;
-                z-index: 10;
-            }}
-            
-            /* Typography */
-            h1.title {{
-                font-family: 'Space Grotesk', sans-serif;
-                font-size: 140px;
-                font-weight: 900;
-                line-height: 1.05;
-                margin-bottom: 40px;
-                color: {text_color};
-                text-align: left;
-                letter-spacing: -0.03em;
-            }}
-            .subtitle {{
-                font-family: 'Space Grotesk', sans-serif;
-                font-size: 40px;
-                font-weight: 700;
-                background: linear-gradient(135deg, #22d3ee, #3b82f6);
-                -webkit-background-clip: text;
-                color: transparent;
-                text-transform: uppercase;
-                letter-spacing: 0.2em;
-                margin-bottom: 24px;
-            }}
-            h2.section-header {{
-                font-family: 'Space Grotesk', sans-serif;
-                font-size: 80px;
-                font-weight: 900;
-                color: {text_color};
-                margin-bottom: 64px;
-                text-align: center;
-                letter-spacing: -0.02em;
-            }}
-            h3.card-header {{
-                font-family: 'Space Grotesk', sans-serif;
-                font-size: 40px;
-                font-weight: 700;
-                color: #22d3ee;
-                margin-bottom: 16px;
-            }}
-            p.body-text {{
-                font-family: 'Inter', sans-serif;
-                font-size: 36px;
-                color: {body_color};
-                line-height: 1.6;
-            }}
-            .metric-value {{
-                font-family: 'Space Grotesk', sans-serif;
-                font-size: 110px;
-                font-weight: 900;
-                color: white; 
-                line-height: 1;
-                letter-spacing: -0.03em;
-            }}
-            .metric-label {{
-                font-family: 'Inter', sans-serif;
-                font-size: 28px;
-                font-weight: 600;
-                color: #94a3b8; /* slate-400 */
-                text-transform: uppercase;
-                letter-spacing: 0.15em;
-                margin-top: 16px;
-            }}
-            
-            ul.custom-list li {{
-                font-family: 'Inter', sans-serif;
-                font-size: 32px;
-                color: #f1f5f9;
-                margin-bottom: 24px;
-                padding-left: 24px;
-                border-left: 6px solid #06b6d4;
-                line-height: 1.5;
-            }}
-        </style>
-    </head>
-    <body>
-    """
-    slides = deck_data.get('slides', [])
-    if not slides:
-        # Fallback for old data schema if required
-        slides = [{"type": "title", "companyName": deck_data.get('title', {}).get('companyName', 'Company'), "tagline": deck_data.get('title', {}).get('tagline', 'Tagline')}]
-    
-    for slide in slides:
-        slide_type = slide.get('type')
-        html += '<div class="slide">'
-        html += watermark_html
-        
-        tag_html = f'<div style="font-size: 20px; font-weight: bold; letter-spacing: 2px; color: #3b82f6; text-transform: uppercase; background: rgba(59, 130, 246, 0.1); padding: 8px 24px; border-radius: 99px; display: inline-block; margin-bottom: 24px; border: 1px solid rgba(59, 130, 246, 0.2);">{slide.get("tag")}</div>' if slide.get('tag') else ''
+def _serialize_timestamp(val):
+    if val is None:
+        return None
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return str(val)
 
-        if slide_type == 'title':
-            html += f"""
-            <div class="z-10 flex flex-col items-start justify-center h-full max-w-[1200px] ml-12">
-                <div class="subtitle">Pitch Deck 2026 &bull; Confidential</div>
-                <h1 style="font-size: 100px; font-weight: 900; color: white; margin-bottom: 24px; font-family: 'Space Grotesk', sans-serif; line-height: 1.1;">{slide.get('companyName', 'Company Name')}</h1>
-                <div class="w-32 h-2 bg-gradient-to-r from-cyan-400 to-blue-500 mb-8 rounded-full"></div>
-                <p class="body-text text-left text-[40px] text-white/90">{slide.get('tagline', 'Your compelling tagline goes here.')}</p>
-            </div>
-            """
-        elif slide_type == 'list':
-            html += f"""
-            <div class="z-10 flex flex-col h-full w-full max-w-[1500px] mx-auto p-16">
-                {tag_html}
-                <h2 class="section-header text-left" style="font-size: 64px; text-align: left; margin-bottom: 32px;">{slide.get('title', 'Overview')}</h2>
-                {f'<p class="body-text mb-12" style="font-size: 32px;">{slide.get("content")}</p>' if slide.get('content') else ''}
-                <div class="grid grid-cols-2 gap-8 w-full">
-                    {''.join([f'<div class="glass-card" style="padding: 32px; display: flex; align-items: flex-start; gap: 20px;"><div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(59, 130, 246, 0.2); display: flex; align-items: center; justify-content: center; color: #3b82f6; font-weight: bold; font-size: 24px; flex-shrink: 0;">{i+1}</div><div style="font-size: 28px; line-height: 1.5; color: #e2e8f0;">{p}</div></div>' for i, p in enumerate(slide.get('items', []))])}
-                </div>
-            </div>
-            """
-        elif slide_type == 'split':
-            html += f"""
-            <div class="z-10 flex flex-row h-full w-full" style="padding: 0; max-width: none;">
-                <div class="flex-1 flex flex-col justify-center p-20" style="padding-left: 80px; padding-right: 80px;">
-                    {tag_html}
-                    <h2 class="section-header text-left" style="font-size: 72px; text-align: left; margin-bottom: 40px;">{slide.get('title', 'Details')}</h2>
-                    {f'<p class="body-text mb-12" style="font-size: 36px; line-height: 1.5;">{slide.get("content")}</p>' if slide.get('content') else ''}
-                    <div class="flex flex-col gap-6 w-full">
-                        {''.join([f'<div style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 24px; border-radius: 16px; display: flex; align-items: center; gap: 16px;"><span style="color: #3b82f6; font-size: 28px; font-weight: bold;">✓</span><span style="font-size: 26px; color: #e2e8f0;">{p}</span></div>' for p in slide.get('items', [])])}
-                    </div>
-                </div>
-                <div class="flex-1" style="background: #1e293b;">
-                    {f'<img src="{slide.get("imageUrl")}" style="width: 100%; height: 100%; object-fit: cover;" />' if slide.get('imageUrl') else '<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 40px; color: rgba(255,255,255,0.2);">Placeholder Image</div>'}
-                </div>
-            </div>
-            """
-        elif slide_type == 'metrics':
-            html += f"""
-            <div class="z-10 flex flex-col h-full w-full max-w-[1600px] mx-auto justify-center p-16">
-                <div style="text-align: center;">{tag_html}</div>
-                <h2 class="section-header text-center" style="font-size: 72px; margin-bottom: 24px;">{slide.get('title', 'Key Metrics')}</h2>
-                {f'<p class="body-text text-center mb-16" style="font-size: 36px;">{slide.get("content")}</p>' if slide.get('content') else ''}
-                <div class="flex gap-10 justify-center items-stretch flex-wrap">
-                    {''.join([f'<div class="glass-card flex-1 min-w-[300px] p-12 text-center flex flex-col justify-center border-t-8 border-t-cyan-400 overflow-hidden"><div class="metric-value" style="font-size: 72px; margin-bottom: 16px;">{m.get("value", "-")}</div><div class="metric-label" style="font-size: 24px;">{m.get("label", "-")}</div><div class="mt-4 text-slate-400 text-xl">{m.get("desc", "")}</div></div>' for m in slide.get('metrics', [])])}
-                </div>
-            </div>
-            """
-        elif slide_type == 'chart':
-            data = slide.get('data', [])
-            max_val = max([float(d.get('value', 0)) for d in data] + [1])
-            is_horizontal = slide.get('chartType') != 'vertical'
-            
-            chart_html = ""
-            if is_horizontal:
-                chart_html = '<div style="display: flex; flex-direction: column; justify-content: center; gap: 32px; width: 100%; height: 100%;">'
-                for d in data:
-                    width_pct = (float(d.get('value', 0)) / max_val) * 100
-                    chart_html += f'<div style="display: flex; align-items: center; gap: 24px;"><div style="width: 20%; text-align: right; font-size: 28px; font-weight: bold; color: #e2e8f0;">{d.get("label", "")}</div><div style="flex: 1; background: rgba(255,255,255,0.05); height: 64px; border-radius: 0 16px 16px 0; overflow: hidden;"><div style="width: {width_pct}%; height: 100%; background: linear-gradient(90deg, #22d3ee, #3b82f6); display: flex; align-items: center; justify-content: flex-end; padding-right: 16px; color: white; font-weight: bold; font-size: 24px;">{d.get("value", "")}</div></div></div>'
-                chart_html += '</div>'
-            else:
-                chart_html = '<div style="display: flex; align-items: flex-end; justify-content: center; gap: 48px; width: 100%; height: 100%; border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 48px;">'
-                for d in data:
-                    height_pct = (float(d.get('value', 0)) / max_val) * 100
-                    chart_html += f'<div style="display: flex; flex-direction: column; align-items: center; gap: 24px; height: 100%; justify-content: flex-end; flex: 1; max-width: 150px;"><div style="width: 100%; height: 100%; background: rgba(255,255,255,0.05); border-radius: 16px 16px 0 0; display: flex; flex-direction: column; justify-content: flex-end;"><div style="height: {height_pct}%; width: 100%; background: linear-gradient(0deg, #22d3ee, #3b82f6); border-radius: 16px 16px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 16px; color: white; font-weight: bold; font-size: 24px;">{d.get("value", "")}</div></div><div style="text-align: center; font-size: 28px; font-weight: bold; color: #e2e8f0;">{d.get("label", "")}</div></div>'
-                chart_html += '</div>'
 
-            html += f"""
-            <div class="z-10 flex flex-col h-full w-full max-w-[1500px] mx-auto p-16">
-                {tag_html}
-                <h2 class="section-header text-left" style="font-size: 64px; text-align: left; margin-bottom: 32px;">{slide.get('title', 'Chart')}</h2>
-                {f'<p class="body-text mb-12" style="font-size: 32px;">{slide.get("content")}</p>' if slide.get('content') else ''}
-                <div class="glass-card flex-1 p-16 flex items-end justify-center">
-                    {chart_html}
-                </div>
-            </div>
-            """
-        elif slide_type == 'custom':
-            blocks_html = ""
-            for block in slide.get('blocks', []):
-                b_type = block.get('type')
-                if b_type == 'heading':
-                    blocks_html += f'<h2 class="section-header text-center" style="font-size: 80px; margin-bottom: 24px;">{block.get("content", "")}</h2>'
-                elif b_type == 'text':
-                    blocks_html += f'<p class="body-text text-center text-[40px] mb-8">{block.get("content", "")}</p>'
-                elif b_type == 'image' and block.get('imageUrl'):
-                    blocks_html += f'<div class="flex justify-center w-full"><img src="{block.get("imageUrl")}" style="max-height: 500px; object-fit: contain; border-radius: 16px; margin: 20px 0;" /></div>'
-            html += f"""
-            <div class="z-10 flex flex-col h-full w-full max-w-[1400px] mx-auto justify-center items-center">
-                {blocks_html}
-            </div>
-            """
-        
-        html += '<div class="absolute bottom-10 right-10 text-white/20 font-bold tracking-widest uppercase">NEXUS AI</div>'
-        html += '</div>'
-        
-    html += """
-    </body>
-    </html>
-    """
-    return html
+def _send_and_cleanup(file_path: str, download_name: str, mimetype: str):
+    with open(file_path, "rb") as fh:
+        buf = io.BytesIO(fh.read())
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, download_name=download_name, mimetype=mimetype)
 
-@pitchking_bp.route('/generate', methods=['POST'])
+
+@pitchking_bp.route("/generate", methods=["POST"])
 @require_auth
+@limiter.limit("10 per hour")
 def generate_pitch():
-    data = request.json
-    if not data or 'content' not in data:
+    data = request.get_json(silent=True) or {}
+    raw_content = (data.get("content") or "").strip()
+    if not raw_content:
         return jsonify({"error": "Missing content"}), 400
+    if len(raw_content) > 10000:
+        return jsonify({"error": "Content is too long (max 10,000 chars)."}), 400
 
-    raw_content = data['content']
-    mode = data.get('mode', 'dump')
+    mode = data.get("mode", "dump")
 
     system_prompt = (
         "You are a world-class VC pitch deck strategist. You have coached 500+ startups through YC, Sequoia, and a16z pitches.\n"
@@ -399,310 +115,302 @@ def generate_pitch():
     )
 
     try:
-        if not gemini_client:
-            print("No Gemini API key found, returning mock data.")
+        has_key = bool(os.getenv("GEMINI_API_KEY2") or os.getenv("GEMINI_API_KEY"))
+        if not has_key:
             deck_data = {
                 "slides": [
                     {"type": "title", "companyName": "NexusAI", "tagline": "Autonomous L1 Customer Support."},
                     {"type": "list", "tag": "THE PROBLEM", "title": "E-commerce Brands Are Bleeding", "items": ["15% Revenue Lost", "2-Minute Rule", "Agents Can't Scale"]},
                     {"type": "split", "tag": "THE SOLUTION", "title": "One Integration.", "content": "NexusAI connects to any Shopify store with 1-click.", "items": ["Understands context", "Seamless escalation"]},
-                    {"type": "chart", "tag": "MARKET OPPORTUNITY", "title": "A $35B Market", "chartType": "horizontal", "data": [{"label": "TAM ($B)", "value": 35}, {"label": "SAM ($B)", "value": 8}, {"label": "SOM ($B)", "value": 0.15}]},
+                    {"type": "chart", "tag": "MARKET OPPORTUNITY", "title": "A $35B Market", "chartType": "horizontalBar", "data": [{"label": "TAM ($B)", "value": 35}, {"label": "SAM ($B)", "value": 8}, {"label": "SOM ($B)", "value": 0.15}]},
                     {"type": "metrics", "tag": "BUSINESS MODEL", "title": "Usage-Based Pricing", "metrics": [{"label": "Base Fee", "value": "$299", "desc": "/month"}, {"label": "Usage", "value": "$0.15", "desc": "/resolved ticket"}]},
                     {"type": "metrics", "tag": "TRACTION", "title": "Early Proof. Zero Churn.", "metrics": [{"label": "MRR", "value": "$12.5K", "desc": ""}, {"label": "Active", "value": "45", "desc": "Customers"}]},
-                    {"type": "chart", "tag": "COMPETITION", "title": "Performance vs Legacy", "chartType": "vertical", "data": [{"label": "NexusAI", "value": 98}, {"label": "Zendesk", "value": 45}, {"label": "Intercom", "value": 55}]},
-                    {"type": "list", "tag": "THE ASK", "title": "Raising $750K", "items": ["50% Engineering", "35% GTM & Sales", "15% Operations"]}
+                    {"type": "chart", "tag": "COMPETITION", "title": "Performance vs Legacy", "chartType": "bar", "data": [{"label": "NexusAI", "value": 98}, {"label": "Zendesk", "value": 45}, {"label": "Intercom", "value": 55}]},
+                    {"type": "list", "tag": "THE ASK", "title": "Raising $750K", "items": ["50% Engineering", "35% GTM & Sales", "15% Operations"]},
                 ]
             }
         else:
-            try:
-                # gemini-3.5-flash — Google's latest GA model (May 2026), highest quality
-                response = gemini_client.models.generate_content(
-                    model='gemini-3.5-flash',
-                    contents=f"{system_prompt}\n\nHere is the raw data ({mode}):\n{raw_content}",
-                    config=types.GenerateContentConfig(
-                        temperature=0.7,
-                        response_mime_type="application/json"
-                    )
-                )
-            except Exception as e:
-                print(f"gemini-3.1-flash-lite failed ({e}), returning mock data...")
-                raise e
-                
-            raw_text = response.text
-            # Clean up potential markdown formatting block
-            if raw_text.startswith("```json"):
-                raw_text = raw_text.replace("```json", "", 1)
-                if raw_text.endswith("```"):
-                    raw_text = raw_text[:-3]
-            raw_text = raw_text.strip()
-            deck_data = json.loads(raw_text)
+            raw_text = generate_text(
+                contents=f"{system_prompt}\n\nHere is the raw data ({mode}):\n{raw_content}",
+                temperature=0.7,
+                response_mime_type="application/json",
+            )
+            deck_data = json.loads(strip_code_fences(raw_text))
 
-        # Save to MongoDB
         session_id = str(uuid.uuid4())
         if sessions_collection is not None:
             sessions_collection.insert_one({
                 "session_id": session_id,
+                "uid": g.user_id,
                 "raw_content": raw_content,
                 "deck_data": deck_data,
-                "status": "generated"
+                "status": "generated",
             })
 
         return jsonify({
             "session_id": session_id,
-            "deck_data": deck_data
+            "deck_data": deck_data,
         })
 
     except Exception as e:
-        print(f"Generation error: {e}")
-        return jsonify({"error": str(e)}), 500
+        print(f"[ERROR] PitchKing generation error: {e}")
+        return jsonify({"error": "Failed to generate pitch deck."}), 500
 
-@pitchking_bp.route('/export', methods=['POST'])
+
+@pitchking_bp.route("/export", methods=["POST"])
 @require_auth
 def export_pdf():
-    data = request.json
-    if not data or 'deck_data' not in data:
+    data = request.get_json(silent=True) or {}
+    if "deck_data" not in data:
         return jsonify({"error": "Missing deck_data"}), 400
 
-    deck_data = data['deck_data']
-    session_id = data.get('session_id', str(uuid.uuid4()))
-    
-    ALL_THEMES = ['aurora', 'midnight_vc', 'deep_ocean', 'obsidian_gold', 'crimson_empire',
-                  'forest_venture', 'silicon_sage', 'arctic_light', 'corporate_slate',
-                  'rose_quartz', 'minimal_light', 'corporate_blue']
-    theme = data.get('theme', 'aurora') if data.get('theme') in ALL_THEMES else 'aurora'
-    
+    deck_data = data["deck_data"]
+    theme = data.get("theme", "aurora") if data.get("theme") in ALL_THEMES else "aurora"
     uid = g.user_id
-    
+    user_email = g.get("user_email", "").lower()
+
     db = firestore.client()
-    user_ref = db.collection('users').document(uid)
-    
-    transaction = db.transaction()
-    ADMIN_EMAILS = ['omprakashmaury24@gmail.com', 'opmaury001@gmail.com']
-    
-    @firestore.transactional
-    def deduct_credit(transaction, user_ref, cost=25):
-        email = getattr(g, 'user_email', '')
-        # Admin Bypass for free services
-        if email in ADMIN_EMAILS:
-            print(f"[ADMIN BYPASS] Free service granted to {email}")
-            return True
-            
-        user_doc = user_ref.get(transaction=transaction)
-        
-        if not user_doc.exists:
-            return False
-            
-        user_data = user_doc.to_dict()
-        credits = user_data.get('vault_credits', 0)
-        if credits < cost:
-            return False
-            
-        transaction.update(user_ref, {
-            'vault_credits': firestore.Increment(-cost)
-        })
-        return True
-        
     try:
-        success = deduct_credit(transaction, user_ref, cost=25)
-        if not success:
+        ok, _ = deduct_credits_tx(db, uid, user_email, cost=25)
+        if not ok:
             return jsonify({"error": "Insufficient Vault Credits. Please upgrade."}), 402
     except Exception as e:
-        print(f"[ERROR] Deduction failed for {uid}: {e}")
+        print(f"[ERROR] PDF Deduction failed for {uid}: {e}")
         return jsonify({"error": "Failed to process payment deduction."}), 500
-    
+
     job_id = str(uuid.uuid4())
-    job_ref = db.collection('print_jobs').document(job_id)
+    job_ref = db.collection("print_jobs").document(job_id)
     job_ref.set({
         "deck_data": deck_data,
         "theme": theme,
         "is_free": False,
-        "created_at": firestore.SERVER_TIMESTAMP
+        "created_at": firestore.SERVER_TIMESTAMP,
     })
 
-    import tempfile
-    pdf_path = os.path.join(tempfile.gettempdir(), f"pitchking_{session_id}.pdf")
-    
+    # Always use server-generated UUID for temp filename (no path traversal)
+    pdf_path = os.path.join(tempfile.gettempdir(), f"pitchking_{uuid.uuid4().hex}.pdf")
+
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--disable-setuid-sandbox'])
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-setuid-sandbox"])
             page = browser.new_page()
-            
-            frontend_url = os.environ.get('FRONTEND_URL', 'https://tools.ikkish.in')
+            frontend_url = os.environ.get("FRONTEND_URL", "https://tools.ikkish.in")
             page.goto(f"{frontend_url}/print/{job_id}", wait_until="networkidle")
-            page.wait_for_selector('.print-ready', timeout=30000)
-            
+            page.wait_for_selector(".print-ready", timeout=30000)
             page.pdf(
-                path=pdf_path, 
-                width="19.2in", 
-                height="10.8in", 
-                print_background=True, 
+                path=pdf_path,
+                width="19.2in",
+                height="10.8in",
+                print_background=True,
                 landscape=True,
-                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"}
+                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
             )
             browser.close()
-            
-        from flask import send_file
-        return send_file(pdf_path, as_attachment=True, download_name="Investor_Pitch_Deck.pdf", mimetype="application/pdf")
-        
+
+        return _send_and_cleanup(pdf_path, "Investor_Pitch_Deck.pdf", "application/pdf")
+
     except Exception as e:
-        print(f"PDF Generation error: {e}")
-        # REFUND CREDIT ON FAILURE
+        print(f"[ERROR] PDF Generation error: {e}")
         try:
-            user_ref.update({'vault_credits': firestore.Increment(25)})
-            print(f"[INFO] Refunded 25 credits to {uid} due to PDF generation failure.")
+            refund_credits_tx(db, uid, user_email, 25)
         except Exception as refund_err:
-            print(f"[CRITICAL ERROR] Failed to refund credit to {uid} after failure: {refund_err}")
-            
-        return jsonify({"error": "Failed to generate PDF. Credit refunded.", "details": str(e)}), 500
+            print(f"[CRITICAL] Failed to refund credit to {uid}: {refund_err}")
+        return jsonify({"error": "Failed to generate PDF. Credit refunded."}), 500
     finally:
         try:
             job_ref.delete()
-        except Exception as cleanup_err:
-            print(f"Failed to cleanup job {job_id}: {cleanup_err}")
+        except Exception:
+            pass
+        if os.path.exists(pdf_path):
+            try:
+                os.remove(pdf_path)
+            except Exception:
+                pass
 
-@pitchking_bp.route('/export-pptx', methods=['POST'])
+
+@pitchking_bp.route("/export-pptx", methods=["POST"])
 @require_auth
 def export_pptx():
-    data = request.json
-    if not data or 'deck_data' not in data:
+    data = request.get_json(silent=True) or {}
+    if "deck_data" not in data:
         return jsonify({"error": "Missing deck_data"}), 400
 
-    deck_data = data['deck_data']
-    session_id = data.get('session_id', str(uuid.uuid4()))
-    
-    ALL_THEMES = ['aurora', 'midnight_vc', 'deep_ocean', 'obsidian_gold', 'crimson_empire',
-                  'forest_venture', 'silicon_sage', 'arctic_light', 'corporate_slate',
-                  'rose_quartz', 'minimal_light', 'corporate_blue']
-    theme = data.get('theme', 'aurora') if data.get('theme') in ALL_THEMES else 'aurora'
-    
+    deck_data = data["deck_data"]
+    theme = data.get("theme", "aurora") if data.get("theme") in ALL_THEMES else "aurora"
     uid = g.user_id
-    
+    user_email = g.get("user_email", "").lower()
+
     db = firestore.client()
-    user_ref = db.collection('users').document(uid)
-    
-    transaction = db.transaction()
-    ADMIN_EMAILS = ['omprakashmaury24@gmail.com', 'opmaury001@gmail.com']
-    
-    @firestore.transactional
-    def deduct_pptx_credit(transaction, user_ref, cost=50):
-        email = getattr(g, 'user_email', '')
-        # Admin Bypass for free services
-        if email in ADMIN_EMAILS:
-            print(f"[ADMIN BYPASS] Free PPTX service granted to {email}")
-            return True
-            
-        user_doc = user_ref.get(transaction=transaction)
-        
-        if not user_doc.exists:
-            return False
-            
-        user_data = user_doc.to_dict()
-        credits = user_data.get('vault_credits', 0)
-        if credits < cost:
-            return False
-            
-        transaction.update(user_ref, {
-            'vault_credits': firestore.Increment(-cost)
-        })
-        return True
-        
     try:
-        success = deduct_pptx_credit(transaction, user_ref, cost=50)
-        if not success:
+        ok, _ = deduct_credits_tx(db, uid, user_email, cost=50)
+        if not ok:
             return jsonify({"error": "Insufficient Vault Credits for PPTX (Requires 50). Please upgrade."}), 402
     except Exception as e:
         print(f"[ERROR] PPTX Deduction failed for {uid}: {e}")
         return jsonify({"error": "Failed to process PPTX payment deduction."}), 500
-    
-    pptx_path = os.path.join(tempfile.gettempdir(), f"pitchking_{session_id}.pptx")
-    
+
+    pptx_path = os.path.join(tempfile.gettempdir(), f"pitchking_{uuid.uuid4().hex}.pptx")
+
     try:
         generate_pptx(deck_data, theme, pptx_path)
-        return send_file(pptx_path, as_attachment=True, download_name="Investor_Pitch_Deck.pptx", mimetype="application/vnd.openxmlformats-officedocument.presentationml.presentation")
-        
+        return _send_and_cleanup(
+            pptx_path,
+            "Investor_Pitch_Deck.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
     except Exception as e:
-        print(f"PPTX Generation error: {e}")
-        # REFUND CREDIT ON FAILURE
+        print(f"[ERROR] PPTX Generation error: {e}")
         try:
-            user_ref.update({'vault_credits': firestore.Increment(50)})
-            print(f"[INFO] Refunded 50 credits to {uid} due to PPTX generation failure.")
+            refund_credits_tx(db, uid, user_email, 50)
         except Exception as refund_err:
-            print(f"[CRITICAL ERROR] Failed to refund 50 credits to {uid} after PPTX failure: {refund_err}")
-            
-        return jsonify({"error": "Failed to generate PPTX. Credit refunded.", "details": str(e)}), 500
+            print(f"[CRITICAL] Failed to refund 50 credits to {uid}: {refund_err}")
+        return jsonify({"error": "Failed to generate PPTX. Credit refunded."}), 500
+    finally:
+        if os.path.exists(pptx_path):
+            try:
+                os.remove(pptx_path)
+            except Exception:
+                pass
 
-@pitchking_bp.route('/export-free', methods=['GET', 'POST'])
+
+@pitchking_bp.route("/export-free", methods=["POST"])
+@limiter.limit("5 per day")
 def export_free_pdf():
-    # Basic IP-based rate limiting using Firestore (Max 5 per day)
-    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-    if client_ip:
-        client_ip = client_ip.split(',')[0].strip()
-    else:
-        client_ip = "unknown"
-        
-    data = request.json
-    if not data or 'deck_data' not in data:
+    data = request.get_json(silent=True) or {}
+    if "deck_data" not in data:
         return jsonify({"error": "Missing deck_data"}), 400
 
-    deck_data = data['deck_data']
-    session_id = data.get('session_id', str(uuid.uuid4()))
-    
-    VALID_THEMES = ['aurora', 'minimal_light', 'corporate_blue']
-    theme = data.get('theme', 'aurora') if data.get('theme') in VALID_THEMES else 'aurora'
+    deck_data = data["deck_data"]
+    valid_themes = ["aurora", "minimal_light", "corporate_blue"]
+    theme = data.get("theme", "aurora") if data.get("theme") in valid_themes else "aurora"
 
-    uid = request.remote_addr # Not logged in, use IP
-    
     db = firestore.client()
     job_id = str(uuid.uuid4())
-    job_ref = db.collection('print_jobs').document(job_id)
+    job_ref = db.collection("print_jobs").document(job_id)
     job_ref.set({
         "deck_data": deck_data,
         "theme": theme,
         "is_free": True,
-        "created_at": firestore.SERVER_TIMESTAMP
+        "created_at": firestore.SERVER_TIMESTAMP,
     })
 
-    import tempfile
-    pdf_path = os.path.join(tempfile.gettempdir(), f"pitchking_free_{session_id}.pdf")
-    
+    pdf_path = os.path.join(tempfile.gettempdir(), f"pitchking_free_{uuid.uuid4().hex}.pdf")
+
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--disable-setuid-sandbox'])
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-setuid-sandbox"])
             page = browser.new_page()
-            
-            frontend_url = os.environ.get('FRONTEND_URL', 'https://tools.ikkish.in')
+            frontend_url = os.environ.get("FRONTEND_URL", "https://tools.ikkish.in")
             page.goto(f"{frontend_url}/print/{job_id}", wait_until="networkidle")
-            page.wait_for_selector('.print-ready', timeout=30000)
-            
+            page.wait_for_selector(".print-ready", timeout=30000)
             page.pdf(
-                path=pdf_path, 
-                width="19.2in", 
-                height="10.8in", 
-                print_background=True, 
+                path=pdf_path,
+                width="19.2in",
+                height="10.8in",
+                print_background=True,
                 landscape=True,
-                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"}
+                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
             )
             browser.close()
-            
-        from flask import send_file
-        return send_file(pdf_path, as_attachment=True, download_name="PitchKing_Free_Deck.pdf", mimetype="application/pdf")
-        
+
+        return _send_and_cleanup(pdf_path, "PitchKing_Free_Deck.pdf", "application/pdf")
     except Exception as e:
-        print(f"Free PDF Generation error: {e}")
-        return jsonify({"error": "Failed to generate PDF.", "details": str(e)}), 500
+        print(f"[ERROR] Free PDF Generation error: {e}")
+        return jsonify({"error": "Failed to generate PDF."}), 500
     finally:
         try:
             job_ref.delete()
-        except Exception as cleanup_err:
-            print(f"Failed to cleanup job {job_id}: {cleanup_err}")
+        except Exception:
+            pass
+        if os.path.exists(pdf_path):
+            try:
+                os.remove(pdf_path)
+            except Exception:
+                pass
 
-@pitchking_bp.route('/print-job/<job_id>', methods=['GET'])
+
+@pitchking_bp.route("/print-job/<job_id>", methods=["GET"])
 def get_print_job(job_id):
     db = firestore.client()
-    doc_ref = db.collection('print_jobs').document(job_id)
-    doc = doc_ref.get()
+    doc = db.collection("print_jobs").document(job_id).get()
     if not doc.exists:
         return jsonify({"error": "Job not found"}), 404
     return jsonify(doc.to_dict())
+
+
+# ─── Cloud Deck Persistence (Save / List / Delete) ────────────────────────────
+@pitchking_bp.route("/decks", methods=["POST"])
+@require_auth
+def save_deck():
+    data = request.get_json(silent=True) or {}
+    deck_data = data.get("deck_data")
+    if not deck_data or not isinstance(deck_data, dict):
+        return jsonify({"success": False, "error": "Invalid deck_data"}), 400
+
+    uid = g.user_id
+    deck_id = (data.get("deck_id") or "").strip() or str(uuid.uuid4())
+    title = str(data.get("title") or "").strip()[:120]
+    if not title:
+        slides = deck_data.get("slides") or []
+        title = (slides[0].get("companyName") or slides[0].get("title") or "Untitled Deck") if slides else "Untitled Deck"
+
+    theme = data.get("theme", "aurora") if data.get("theme") in ALL_THEMES else "aurora"
+    font = str(data.get("font") or "font-inter")[:50]
+
+    db = firestore.client()
+    doc_ref = db.collection("pitchking_decks").document(deck_id)
+    existing = doc_ref.get()
+    if existing.exists and (existing.to_dict() or {}).get("uid") != uid:
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    payload = {
+        "deck_id": deck_id,
+        "uid": uid,
+        "title": title,
+        "theme": theme,
+        "font": font,
+        "deck_data": deck_data,
+        "updated_at": firestore.SERVER_TIMESTAMP,
+    }
+    if not existing.exists:
+        payload["created_at"] = firestore.SERVER_TIMESTAMP
+
+    doc_ref.set(payload, merge=True)
+    return jsonify({"success": True, "deck_id": deck_id, "title": title})
+
+
+@pitchking_bp.route("/decks", methods=["GET"])
+@require_auth
+def list_decks():
+    db = firestore.client()
+    docs = db.collection("pitchking_decks").where("uid", "==", g.user_id).stream()
+    decks = []
+    for doc in docs:
+        d = doc.to_dict() or {}
+        decks.append({
+            "deck_id": d.get("deck_id") or doc.id,
+            "title": d.get("title", "Untitled Deck"),
+            "theme": d.get("theme", "aurora"),
+            "font": d.get("font", "font-inter"),
+            "deck_data": d.get("deck_data"),
+            "slide_count": len((d.get("deck_data") or {}).get("slides") or []),
+            "updated_at": _serialize_timestamp(d.get("updated_at")),
+        })
+    decks.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
+    return jsonify({"success": True, "decks": decks})
+
+
+@pitchking_bp.route("/decks/<deck_id>", methods=["DELETE"])
+@require_auth
+def delete_deck(deck_id):
+    db = firestore.client()
+    doc_ref = db.collection("pitchking_decks").document(deck_id)
+    doc = doc_ref.get()
+    if not doc.exists:
+        return jsonify({"success": False, "error": "Deck not found"}), 404
+    if (doc.to_dict() or {}).get("uid") != g.user_id:
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+    doc_ref.delete()
+    return jsonify({"success": True})

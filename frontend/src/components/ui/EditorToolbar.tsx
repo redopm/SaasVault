@@ -23,7 +23,6 @@ export default function EditorToolbar({
   canRedo,
   selectedThemeBg,
 }: Props) {
-  const sep = <div className="w-px h-5 bg-white/10 mx-1" />;
 
   const Btn = ({
     onClick,

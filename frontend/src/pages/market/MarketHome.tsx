@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Loader2, Layout, Briefcase, CheckSquare, Database, MonitorSmartphone, Store, Star, Zap, ArrowRight, Cpu, BookOpen, Activity, Bitcoin, Smartphone } from 'lucide-react';
+import { ShoppingBag, Loader2, Layout, Briefcase, CheckSquare, MonitorSmartphone, Store, Star, Zap, ArrowRight, Cpu, BookOpen, Activity, Bitcoin, Smartphone } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import toast from 'react-hot-toast';
 

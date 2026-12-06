@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { motion } from 'framer-motion';
-import { ShoppingCart, Loader2, CheckCircle2, Lock, ArrowRight, Layout, Briefcase, CheckSquare, Database, MonitorSmartphone, ShoppingBag, Store, Shield, RefreshCw, Download, Star, Cpu, BookOpen, Activity, Bitcoin, Smartphone } from 'lucide-react';
+import { ShoppingCart, Loader2, CheckCircle2, Lock, ArrowRight, Layout, Briefcase, CheckSquare, Database, MonitorSmartphone, ShoppingBag, Store, Cpu, BookOpen, Activity, Bitcoin, Smartphone } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
 import { auth } from '../../firebase';
@@ -160,7 +159,7 @@ const TrustSeals = () => (
 
 
 export default function ProductDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { productId: id } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   
   const [product, setProduct] = useState<Product | null>(null);
@@ -170,25 +169,7 @@ export default function ProductDetail() {
   const [alreadyPurchased, setAlreadyPurchased] = useState(false);
   const [accessLink, setAccessLink] = useState('');
 
-  useEffect(() => {
-    fetchProductDetails();
-    if (auth.currentUser) {
-      checkPurchaseHistory();
-    }
-    
-    // Listen for auth state changes to re-check purchase history
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      if (user) {
-        checkPurchaseHistory();
-      } else {
-        setAlreadyPurchased(false);
-        setAccessLink('');
-      }
-    });
-    return () => unsubscribe();
-  }, [id]);
-
-  const fetchProductDetails = async () => {
+  const fetchProductDetails = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/api/saas-market/products`);
       const data = await res.json();
@@ -204,9 +185,9 @@ export default function ProductDetail() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
 
-  const checkPurchaseHistory = async () => {
+  const checkPurchaseHistory = useCallback(async () => {
     if (!auth.currentUser) return;
     try {
       const token = await auth.currentUser.getIdToken();
@@ -226,7 +207,25 @@ export default function ProductDetail() {
     } catch (error) {
       console.error("Failed to check purchase history", error);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchProductDetails();
+    if (auth.currentUser) {
+      checkPurchaseHistory();
+    }
+    
+    // Listen for auth state changes to re-check purchase history
+    const unsubscribe = auth.onAuthStateChanged((user) => {
+      if (user) {
+        checkPurchaseHistory();
+      } else {
+        setAlreadyPurchased(false);
+        setAccessLink('');
+      }
+    });
+    return () => unsubscribe();
+  }, [id, fetchProductDetails, checkPurchaseHistory]);
 
   const handleBuyNow = async () => {
     if (!product || product.isComingSoon || alreadyPurchased) return;
@@ -243,7 +242,7 @@ export default function ProductDetail() {
       const result = await processMarketPayment(product.id, token);
       
       if (result.success && result.link) {
-        navigate('/purchase-success', { state: { link: result.link, productName: product.name } });
+        navigate('/purchase-success', { state: { link: result.link, productName: product.name, productId: product.id } });
       } else if (result.error === 'You have already purchased this product') {
         toast.success("You already own this product!");
         checkPurchaseHistory(); // Refresh state
@@ -272,7 +271,7 @@ export default function ProductDetail() {
         } else {
           toast.error(data.error || "Failed to generate download link");
         }
-      } catch (error) {
+      } catch {
         toast.error("Download failed");
       } finally {
         setIsProcessing(false);

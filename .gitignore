@@ -32,3 +32,10 @@ backend/firebase-adminsdk.json
 # Deployment scripts and temporary JSONs
 deploy.ps1
 ingress_rules.json
+
+# Build archives & test artifacts
+frontend/dist.tar.gz
+frontend/dist.zip
+frontend/test_export.pdf
+.pytest_cache/
+backend/tests/__pycache__/

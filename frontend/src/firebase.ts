@@ -25,33 +25,9 @@ isSupported().then(supported => {
   }
 });
 
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-
 export const loginWithGoogle = async () => {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    const user = result.user;
-    
-    // Check if user document exists in Firestore
-    const userRef = doc(db, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-    
-    if (!userSnap.exists()) {
-      // First time Google login - initialize with 25 free credits
-      await setDoc(userRef, {
-        username: user.displayName || 'User',
-        email: user.email,
-        createdAt: new Date(),
-        isPro: false,
-        vault_credits: 25 // 1 Free PDF Export
-      });
-    }
-    
-    return user;
-  } catch (error) {
-    console.error("Firebase Login Error:", error);
-    throw error;
-  }
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
 };
 
 export const logout = async () => {

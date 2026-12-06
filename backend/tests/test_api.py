@@ -1,0 +1,505 @@
+"""
+Comprehensive Backend API & Utility Test Suite for SaasVault.
+Uses an in-memory FakeFirestore + mocked Firebase Auth/Razorpay/Gemini so tests
+run fast, deterministically, and without touching production data.
+"""
+import copy
+import io
+import json
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+# Ensure backend directory is importable
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+
+# ─── In-Memory Fake Firestore Implementation ───────────────────────────────────
+class FakeSnapshot:
+    def __init__(self, doc_id, data, reference=None):
+        self.id = doc_id
+        self._data = copy.deepcopy(data) if data is not None else None
+        self.exists = data is not None
+        self.reference = reference
+
+    def to_dict(self):
+        return copy.deepcopy(self._data) if self._data is not None else None
+
+    def get(self, field):
+        if self._data is None:
+            return None
+        return self._data.get(field)
+
+
+class FakeDocRef:
+    def __init__(self, col_dict, doc_id):
+        self._col = col_dict
+        self.id = doc_id
+
+    def get(self, transaction=None):
+        return FakeSnapshot(self.id, self._col.get(self.id), reference=self)
+
+    def set(self, data, merge=False):
+        resolved = _resolve_sentinels(data, self._col.get(self.id) if merge else {})
+        if merge and self.id in self._col:
+            self._col[self.id].update(resolved)
+        else:
+            self._col[self.id] = resolved
+
+    def update(self, data):
+        if self.id not in self._col:
+            raise KeyError(f"Document {self.id} not found")
+        resolved = _resolve_sentinels(data, self._col[self.id])
+        self._col[self.id].update(resolved)
+
+    def delete(self):
+        self._col.pop(self.id, None)
+
+
+def _resolve_sentinels(data, existing):
+    from firebase_admin import firestore as fb_fs
+    out = {}
+    for k, v in data.items():
+        if v is fb_fs.SERVER_TIMESTAMP:
+            out[k] = datetime.now(timezone.utc)
+        elif hasattr(v, "value") and type(v).__name__ == "Increment":
+            out[k] = (existing.get(k, 0) or 0) + v.value
+        elif hasattr(v, "values") and type(v).__name__ == "ArrayUnion":
+            cur = list(existing.get(k, []) or [])
+            for item in v.values:
+                if item not in cur:
+                    cur.append(item)
+            out[k] = cur
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+class FakeQuery:
+    def __init__(self, col_dict, filters=None, limit_n=None):
+        self._col = col_dict
+        self._filters = filters or []
+        self._limit = limit_n
+
+    def where(self, field, op, value):
+        return FakeQuery(self._col, [*self._filters, (field, op, value)], self._limit)
+
+    def limit(self, n):
+        return FakeQuery(self._col, self._filters, n)
+
+    def _match(self):
+        results = []
+        for doc_id, data in self._col.items():
+            ok = True
+            for field, op, value in self._filters:
+                if op == "==" and data.get(field) != value:
+                    ok = False
+                    break
+            if ok:
+                results.append(FakeSnapshot(doc_id, data, reference=FakeDocRef(self._col, doc_id)))
+        if self._limit is not None:
+            results = results[: self._limit]
+        return results
+
+    def stream(self):
+        return iter(self._match())
+
+    def get(self):
+        return self._match()
+
+
+class FakeCollection:
+    def __init__(self, store_dict):
+        self._store = store_dict
+
+    def document(self, doc_id=None):
+        if doc_id is None:
+            doc_id = f"auto_{len(self._store) + 1}"
+        return FakeDocRef(self._store, doc_id)
+
+    def add(self, data):
+        doc_id = f"auto_{len(self._store) + 1}"
+        ref = FakeDocRef(self._store, doc_id)
+        ref.set(data)
+        return None, ref
+
+    def where(self, field, op, value):
+        return FakeQuery(self._store).where(field, op, value)
+
+
+class FakeTransaction:
+    def get(self, doc_ref):
+        return doc_ref.get()
+
+    def set(self, doc_ref, data, merge=False):
+        doc_ref.set(data, merge=merge)
+
+    def update(self, doc_ref, data):
+        doc_ref.update(data)
+
+
+class FakeFirestore:
+    def __init__(self):
+        self.collections = {}
+
+    def collection(self, name):
+        if name not in self.collections:
+            self.collections[name] = {}
+        return FakeCollection(self.collections[name])
+
+    def transaction(self):
+        return FakeTransaction()
+
+
+# Patch @firestore.transactional to work cleanly with FakeTransaction
+from firebase_admin import firestore as _fb_fs
+
+
+def _fake_transactional(fn):
+    def wrapper(transaction, *args, **kwargs):
+        return fn(transaction, *args, **kwargs)
+    return wrapper
+
+
+_fb_fs.transactional = _fake_transactional
+
+
+@pytest.fixture
+def fake_db():
+    return FakeFirestore()
+
+
+@pytest.fixture
+def client(fake_db, monkeypatch):
+    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_key")
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "rzp_test_secret")
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "whsec_test_123")
+    monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
+
+    import app as flask_app_mod
+    import routes.auth as auth_mod
+
+    # Ensure auth uses our test admin list
+    auth_mod._ADMIN_EMAILS = {"admin@example.com"}
+
+    def _verify_token(token, check_revoked=False):
+        if token == "user_token":
+            return {"uid": "uid_user_1", "email": "user@example.com"}
+        if token == "user2_token":
+            return {"uid": "uid_user_2", "email": "user2@example.com"}
+        if token == "admin_token":
+            return {"uid": "uid_admin", "email": "admin@example.com"}
+        raise ValueError("Invalid token")
+
+    monkeypatch.setattr("firebase_admin.auth.verify_id_token", _verify_token)
+    monkeypatch.setattr("firebase_admin.firestore.client", lambda: fake_db)
+
+    # Clear rate limiter storage between tests
+    flask_app_mod.limiter.reset()
+    flask_app_mod.app.config["TESTING"] = True
+    return flask_app_mod.app.test_client()
+
+
+def auth_headers(token="user_token"):
+    return {"Authorization": f"Bearer {token}"}
+
+
+# ─── 1. Health & Auth Guard Tests ──────────────────────────────────────────────
+def test_health_endpoint(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["success"] is True
+    assert body["status"] == "ok"
+
+
+def test_protected_routes_require_auth(client):
+    assert client.get("/api/user/profile").status_code == 401
+    assert client.post("/api/arch-kit/generate", json={"description": "React + Flask"}).status_code == 401
+    assert client.get("/api/prompt-vault/prompts").status_code == 401
+    assert client.post("/api/tools/dev-portfolio/generate", json={"bio": "10 years exp"}).status_code == 401
+
+
+# ─── 2. User Init, Profile & Contact Sales ─────────────────────────────────────
+def test_user_init_grants_25_credits_once_and_contact_sales(client, fake_db):
+    r1 = client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+    assert r1.status_code == 200
+    assert r1.get_json()["created"] is True
+    assert r1.get_json()["data"]["vault_credits"] == 25
+
+    # Simulate credit change; second /init must NOT reset credits
+    fake_db.collections["users"]["uid_user_1"]["vault_credits"] = 100
+    r2 = client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+    assert r2.status_code == 200
+    assert r2.get_json()["created"] is False
+    assert r2.get_json()["data"]["vault_credits"] == 100
+
+    # Contact sales
+    cs = client.post(
+        "/api/contact-sales",
+        json={"name": "Bob", "email": "bob@acme.io", "company": "Acme", "team_size": "25", "message": "Need SSO plan"},
+    )
+    assert cs.status_code == 200
+    assert len(fake_db.collections["sales_inquiries"]) == 1
+
+
+# ─── 3. ArchKit Generation, Refund Exploit Prevention & History ────────────────
+def test_arch_kit_refund_exploit_blocked_and_valid_refund_works(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # Exploit attempt: refund without a job_id
+    r_no_job = client.post("/api/arch-kit/refund", json={"reason": "hack"}, headers=auth_headers())
+    assert r_no_job.status_code == 400
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # Exploit attempt: refund fake job_id
+    r_fake = client.post("/api/arch-kit/refund", json={"job_id": "fake-id"}, headers=auth_headers())
+    assert r_fake.status_code == 404
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # Valid generation (deducts 15 -> leaves 10)
+    with patch("routes.arch_kit_routes.generate_text", return_value="```mermaid\nflowchart TD\nA-->B\n```"):
+        gen = client.post(
+            "/api/arch-kit/generate",
+            json={"description": "A React frontend talking to a Flask backend", "diagram_type": "flowchart"},
+            headers=auth_headers(),
+        )
+    assert gen.status_code == 200
+    gen_data = gen.get_json()
+    job_id = gen_data["job_id"]
+    assert gen_data["mermaid_code"].startswith("flowchart TD")
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 10
+
+    # Cross-user refund attempt must return 403
+    client.post("/api/user/init", json={"name": "Eve"}, headers=auth_headers("user2_token"))
+    r_other = client.post("/api/arch-kit/refund", json={"job_id": job_id}, headers=auth_headers("user2_token"))
+    assert r_other.status_code == 403
+
+    # First valid refund succeeds (10 -> 25)
+    r_ok = client.post("/api/arch-kit/refund", json={"job_id": job_id, "reason": "parse_error"}, headers=auth_headers())
+    assert r_ok.status_code == 200
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # Replay refund for same job_id must fail (credits stay 25!)
+    r_replay = client.post("/api/arch-kit/refund", json={"job_id": job_id}, headers=auth_headers())
+    assert r_replay.status_code == 400
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # History endpoint lists job
+    hist = client.get("/api/arch-kit/history", headers=auth_headers())
+    assert hist.status_code == 200
+    assert len(hist.get_json()["history"]) == 1
+
+
+# ─── 4. Payments: Monthly, Yearly, Pro Unlock & Webhook ────────────────────────
+def test_payment_yearly_pro_unlock_and_webhook(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+
+    fake_rzp = MagicMock()
+    fake_rzp.order.create.return_value = {"id": "order_yr_9588"}
+    fake_rzp.utility.verify_payment_signature.return_value = True
+    fake_rzp.utility.verify_webhook_signature.return_value = True
+
+    with patch("routes.payment_routes._get_razorpay_client", return_value=(fake_rzp, "rzp_test_key")):
+        # Yearly Pro plan = 799 * 12 = 9588
+        co = client.post(
+            "/api/payment/create-order",
+            json={"type": "credits", "amount": 9588},
+            headers=auth_headers(),
+        )
+        assert co.status_code == 200
+        assert co.get_json()["amount"] == 958800
+
+        # Verify payment
+        vp = client.post(
+            "/api/payment/verify",
+            json={
+                "razorpay_order_id": "order_yr_9588",
+                "razorpay_payment_id": "pay_12345",
+                "razorpay_signature": "sig_valid",
+            },
+            headers=auth_headers(),
+        )
+        assert vp.status_code == 200
+
+        user_doc = fake_db.collections["users"]["uid_user_1"]
+        assert user_doc["vault_credits"] == 25 + 36000
+        assert user_doc["isPro"] is True
+        assert user_doc["plan_tier"] == "pro"
+        assert len(fake_db.collections["payment_transactions"]) == 1
+
+        # Replay via webhook must NOT double-credit!
+        wh = client.post(
+            "/api/payment/webhook",
+            data=json.dumps({
+                "event": "payment.captured",
+                "payload": {"payment": {"entity": {"id": "pay_12345", "order_id": "order_yr_9588"}}},
+            }),
+            content_type="application/json",
+            headers={"X-Razorpay-Signature": "wh_sig"},
+        )
+        assert wh.status_code == 200
+        assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25 + 36000
+
+
+# ─── 5. Prompt Vault (126 Prompts + Pro Gate) ─────────────────────────────────
+def test_prompt_vault_access_and_126_prompts(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+
+    # Free user denied (403)
+    res_free = client.get("/api/prompt-vault/prompts", headers=auth_headers())
+    assert res_free.status_code == 403
+
+    # Pro user allowed and receives 126 prompts
+    fake_db.collections["users"]["uid_user_1"]["isPro"] = True
+    res_pro = client.get("/api/prompt-vault/prompts", headers=auth_headers())
+    assert res_pro.status_code == 200
+    prompts = res_pro.get_json()["prompts"]
+    assert len(prompts) == 126
+
+
+# ─── 6. Marketplace Catalog, Purchase & Missing Blob Handling ────────────────────
+def test_market_catalog_and_download_blob_check(client, fake_db):
+    cat = client.get("/api/saas-market/products")
+    assert cat.status_code == 200
+    assert "ecommerce_ui_kit" in cat.get_json()["products"]
+
+    # Seed purchase with 0 downloads
+    fake_db.collections.setdefault("saas_vault_purchases", {})["p1"] = {
+        "uid": "uid_user_1",
+        "product_id": "ecommerce_ui_kit",
+        "product_name": "E-commerce Dashboard UI Kit",
+        "price_inr": 999,
+        "download_count": 0,
+    }
+
+    mock_blob = MagicMock()
+    mock_blob.exists.return_value = False
+    mock_bucket = MagicMock()
+    mock_bucket.blob.return_value = mock_blob
+
+    with patch("firebase_admin.storage.bucket", return_value=mock_bucket):
+        res_missing = client.get("/api/saas-market/download/ecommerce_ui_kit", headers=auth_headers())
+        assert res_missing.status_code == 404
+        # Missing blob must NOT consume a download slot!
+        assert fake_db.collections["saas_vault_purchases"]["p1"]["download_count"] == 0
+
+        mock_blob.exists.return_value = True
+        mock_blob.generate_signed_url.return_value = "https://signed.example.com/kit.zip"
+        res_ok = client.get("/api/saas-market/download/ecommerce_ui_kit", headers=auth_headers())
+        assert res_ok.status_code == 200
+        assert res_ok.get_json()["url"] == "https://signed.example.com/kit.zip"
+        assert fake_db.collections["saas_vault_purchases"]["p1"]["download_count"] == 1
+
+
+# ─── 7. PitchKing Cloud Decks + PPTX Generator (including custom & split) ──────
+def test_pitchking_cloud_decks_and_pptx_generator(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+
+    sample_deck = {
+        "slides": [
+            {"type": "title", "companyName": "AcmeAI", "tagline": "Fast decks", "tag": "AI"},
+            {"type": "split", "tag": "THE PROBLEM", "title": "Slow decks", "content": "Takes hours", "items": ["Stat 1"], "imageUrl": ""},
+            {"type": "chart", "tag": "GROWTH", "title": "MoM", "chartType": "line", "data": [{"label": "Jan", "value": 10}, {"label": "Feb", "value": 25}]},
+            {"type": "custom", "blocks": [{"type": "heading", "content": "Appendix"}, {"type": "text", "content": "Extra notes"}]},
+        ]
+    }
+
+    # Save deck
+    sv = client.post(
+        "/api/pitchking/decks",
+        json={"title": "Acme Seed", "theme": "aurora", "deck_data": sample_deck},
+        headers=auth_headers(),
+    )
+    assert sv.status_code == 200
+    deck_id = sv.get_json()["deck_id"]
+
+    # List decks
+    ls = client.get("/api/pitchking/decks", headers=auth_headers())
+    assert ls.status_code == 200
+    assert len(ls.get_json()["decks"]) == 1
+
+    # PPTX generator works cleanly on all slide types including custom
+    from utils.pptx_generator import generate_pptx
+    out_path = os.path.join(tempfile.gettempdir(), "test_pitchking_out.pptx")
+    try:
+        assert generate_pptx(sample_deck, "aurora", out_path) is True
+        assert os.path.exists(out_path) and os.path.getsize(out_path) > 5000
+    finally:
+        if os.path.exists(out_path):
+            os.remove(out_path)
+
+    # Delete deck
+    dl = client.delete(f"/api/pitchking/decks/{deck_id}", headers=auth_headers())
+    assert dl.status_code == 200
+
+
+# ─── 8. Three New AI Tools (Dev Portfolio, Lead Magnet, Notion Workspace) ──────
+def test_three_new_ai_tools(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+    fake_db.collections["users"]["uid_user_1"]["vault_credits"] = 100
+
+    # 1. Dev Portfolio (15 credits)
+    portfolio_json = json.dumps({
+        "name": "Alice Dev",
+        "headline": "Staff Engineer",
+        "about": "Builds scalable systems.",
+        "skills": ["Python", "React"],
+        "projects": [{"name": "Vault", "description": "SaaS kit", "impact": "1k stars"}],
+        "experience": [{"role": "Senior", "company": "Acme", "period": "2023-2026", "summary": "Led core API"}],
+        "contact": "alice@example.com",
+    })
+    with patch("routes.vault_tools_routes._fetch_github_context", return_value={}), \
+         patch("routes.vault_tools_routes.generate_text", return_value=portfolio_json):
+        r1 = client.post(
+            "/api/tools/dev-portfolio/generate",
+            json={"github_username": "alice", "role": "Staff Engineer", "bio": "10 years building cloud infra"},
+            headers=auth_headers(),
+        )
+    assert r1.status_code == 200
+    assert "<html" in r1.get_json()["html_code"].lower()
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 85
+
+    # 2. Lead Magnet (20 credits)
+    wp_json = json.dumps({
+        "title": "Churn Playbook 2026",
+        "subtitle": "Retention Guide",
+        "executive_summary": "Summary text",
+        "chapters": [{"number": 1, "title": "Intro", "key_takeaway": "Act early", "body": "Details", "bullets": ["B1"]}],
+        "action_checklist": ["Audit onboarding"],
+        "cta_section": {"headline": "Talk to us", "description": "Get demo", "button_text": "Book Demo"},
+    })
+    with patch("routes.vault_tools_routes.generate_text", return_value=wp_json):
+        r2 = client.post(
+            "/api/tools/lead-magnet/generate",
+            json={"product_name": "RevPulse", "topic": "Reducing B2B SaaS churn with AI"},
+            headers=auth_headers(),
+        )
+    assert r2.status_code == 200
+    assert "# Churn Playbook 2026" in r2.get_json()["markdown"]
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 65
+
+    # 3. Notion Workspace (15 credits)
+    ws_json = json.dumps({
+        "workspace_name": "Acme OS",
+        "overview": "Company operating system",
+        "pages": [{"icon": "🚀", "title": "Roadmap", "category": "Product", "description": "Q1-Q4", "markdown_content": "# Roadmap"}],
+        "databases": [{"name": "Tasks", "purpose": "Track sprints", "properties": [{"name": "Status", "type": "Select"}], "sample_rows": []}],
+        "onboarding_sops": ["Day 1 setup"],
+    })
+    with patch("routes.vault_tools_routes.generate_text", return_value=ws_json):
+        r3 = client.post(
+            "/api/tools/notion-workspace/generate",
+            json={"company_name": "Acme", "industry": "SaaS"},
+            headers=auth_headers(),
+        )
+    assert r3.status_code == 200
+    assert "Acme OS" in r3.get_json()["combined_markdown"]
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 50

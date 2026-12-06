@@ -1,14 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowLeft, Search, Copy, CheckCircle2, Lock, Sparkles, Filter } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
 import { auth } from '../../firebase';
+import { API_URL } from '../../utils/api';
 import toast from 'react-hot-toast';
-
-const API_URL = import.meta.env.PROD ? '' : 'http://localhost:10001';
 
 interface Prompt {
   id: string;
@@ -19,7 +18,6 @@ interface Prompt {
 }
 
 export default function PromptVault() {
-  const navigate = useNavigate();
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);

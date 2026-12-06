@@ -1,178 +1,249 @@
-import os
-import time
+import uuid
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, g
 from firebase_admin import firestore
-from routes.auth import require_auth, _ADMIN_EMAILS
-from google import genai
-from google.genai import types
-from flask_cors import CORS
+from routes.auth import require_auth
+from extensions import limiter
+from utils.credits import deduct_credits_tx, refund_credits_tx, is_admin_email
+from utils.gemini_client import generate_text, strip_code_fences
 
-arch_kit_bp = Blueprint('arch_kit', __name__)
-CORS(arch_kit_bp, supports_credentials=True)
+arch_kit_bp = Blueprint("arch_kit", __name__)
 
-# Use Firestore for credits
-try:
-    db = firestore.client()
-except Exception:
-    db = None
+DIAGRAM_INSTRUCTIONS = {
+    "flowchart": "Use 'flowchart TD' or 'flowchart LR' with descriptive subgraphs (network tiers, VPCs, layers) and FontAwesome icons (fa:fa-server, fa:fa-database, fa:fa-cloud, fa:fa-user, fa:fa-lock, fa:fa-layer-group, fa:fa-cube).",
+    "architecture": "Use 'flowchart TD' or 'flowchart LR' representing enterprise cloud/system architecture with network boundary subgraphs (Client, Edge/CDN, API Gateway, Microservices, Data/Cache) and FontAwesome icons.",
+    "sequence": "Use 'sequenceDiagram' with clear participants, actors, alt/opt blocks if applicable, and concise message arrows showing request/response flows.",
+    "er": "Use 'erDiagram' with clear entities, typed attributes, primary/foreign key markers (PK, FK), and cardinality relationships.",
+}
 
-# In-memory simple rate limiting for Arch Kit
-rate_limit_cache = {}
 
-def is_rate_limited(ip, limit=10, window_sec=3600):
-    now = time.time()
-    if ip not in rate_limit_cache:
-        rate_limit_cache[ip] = []
-    
-    # Filter out old requests
-    rate_limit_cache[ip] = [req_time for req_time in rate_limit_cache[ip] if now - req_time < window_sec]
-    
-    if len(rate_limit_cache[ip]) >= limit:
-        return True
-        
-    rate_limit_cache[ip].append(now)
-    return False
+def _get_db():
+    try:
+        return firestore.client()
+    except Exception:
+        return None
 
-@arch_kit_bp.route('/generate', methods=['POST'])
+
+def _serialize_timestamp(val):
+    if val is None:
+        return None
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return str(val)
+
+
+@arch_kit_bp.route("/generate", methods=["POST"])
 @require_auth
+@limiter.limit("10 per hour")
 def generate_architecture():
     uid = g.user_id
-    user_email = g.get('user_email', '').lower()
-    is_admin = user_email in _ADMIN_EMAILS
+    user_email = g.get("user_email", "").lower()
 
-    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-    if client_ip:
-        client_ip = client_ip.split(',')[0].strip()
-    
-    # Rate limit: 10 per hour per IP
-    if is_rate_limited(client_ip, limit=10, window_sec=3600):
-        return jsonify({"error": "Rate limit exceeded. Try again later."}), 429
-        
-    data = request.get_json()
-    description = data.get('description', '')
-    
-    if not description or len(description) < 5:
-        return jsonify({"error": "Description is too short."}), 400
-        
+    data = request.get_json(silent=True) or {}
+    description = (data.get("description") or "").strip()
+    diagram_type = (data.get("diagram_type") or "architecture").strip().lower()
+    if diagram_type not in DIAGRAM_INSTRUCTIONS:
+        diagram_type = "architecture"
+
+    if len(description) < 5:
+        return jsonify({"success": False, "error": "Description is too short (min 5 chars)."}), 400
     if len(description) > 3000:
-        return jsonify({"error": "Description is too long (max 3000 chars)."}), 400
+        return jsonify({"success": False, "error": "Description is too long (max 3000 chars)."}), 400
 
+    db = _get_db()
     if not db:
-        return jsonify({"error": "Database not connected."}), 500
+        return jsonify({"success": False, "error": "Database not connected."}), 500
 
-    user_ref = db.collection('users').document(uid)
     cost = 15
-    
-    # Check credits without transaction first (fast fail)
-    user_doc = user_ref.get()
-    current_credits = user_doc.to_dict().get('vault_credits', 0) if user_doc.exists else 0
-    
-    if not is_admin and current_credits < cost:
-        return jsonify({"error": "Insufficient Vault Credits (Requires 15). Please upgrade."}), 402
-        
-    # Deduct credit (only if not admin)
-    if not is_admin:
-        try:
-            user_ref.update({'vault_credits': firestore.Increment(-cost)})
-        except Exception as e:
-            print(f"[ERROR] Arch Kit credit deduction failed for {uid}: {e}")
-            return jsonify({"error": "Failed to process credit deduction."}), 500
-        
-    # Generate Mermaid diagram using Gemini
     try:
-        api_key = os.environ.get("GEMINI_API_KEY2")
-        if not api_key:
-            raise ValueError("Gemini API key missing")
-            
-        client = genai.Client(api_key=api_key)
-        
-        system_instruction = """
-You are an expert software architect. You take a plain English description of a system architecture and output ONLY raw valid Mermaid.js code for a graph (flowchart).
+        ok, is_admin = deduct_credits_tx(db, uid, user_email, cost)
+        if not ok:
+            return jsonify({"success": False, "error": "Insufficient Vault Credits (Requires 15). Please upgrade."}), 402
+    except Exception as e:
+        print(f"[ERROR] Arch Kit credit deduction failed for {uid}: {e}")
+        return jsonify({"success": False, "error": "Failed to process credit deduction."}), 500
+
+    diagram_guidance = DIAGRAM_INSTRUCTIONS[diagram_type]
+    system_instruction = f"""
+You are an expert software architect. Convert the user's plain English system description into ONLY raw valid Mermaid.js code.
 DO NOT wrap the output in markdown code blocks like ```mermaid.
-DO NOT include any explanations, greetings, or other text.
-Use 'flowchart TD' (top down) or 'flowchart LR' (left right) depending on what looks best.
+DO NOT include any explanations, greetings, or commentary.
 
-CRITICAL REQUIREMENTS FOR ENTERPRISE DIAGRAMS:
-1. NETWORK BOUNDARIES (Subgraphs):
-   ALWAYS group related components inside descriptive subgraphs to represent network boundaries, tiers, or VPCs.
-   Example:
-   subgraph Public_Layer ["🌐 API Gateway / Public"]
-     API[fa:fa-cloud API Gateway]
-   end
+DIAGRAM FORMAT:
+{diagram_guidance}
 
-2. STANDARDIZED ICONS:
-   ALWAYS use FontAwesome icons in node labels.
-   Example node format: NodeID[fa:fa-server Node Label]
-   Useful icons: fa:fa-server (backend), fa:fa-database (db), fa:fa-cloud (AWS/API), fa:fa-user (client/user), fa:fa-mobile (mobile app), fa:fa-desktop (web app), fa:fa-envelope (SNS/email), fa:fa-lock (auth), fa:fa-layer-group (cache), fa:fa-cube (microservice).
-
-3. MODERN STYLING:
-   - Define a classDef for components, e.g. classDef default fill:#1e293b,stroke:#334155,stroke-width:2px,color:#f8fafc;
-   - Provide clean connections.
-ONLY return the exact mermaid code string.
+STYLING (when using flowchart):
+- Define a classDef for clean dark nodes, e.g. classDef default fill:#1e293b,stroke:#334155,stroke-width:2px,color:#f8fafc;
+- Ensure valid Mermaid.js syntax with properly quoted labels if they contain spaces or special characters.
+ONLY return the exact Mermaid code string.
 """
-        
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
+
+    try:
+        raw_output = generate_text(
             contents=description,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.2,
-            )
+            system_instruction=system_instruction,
+            temperature=0.2,
         )
-        
-        mermaid_code = response.text.strip()
-        
-        # Strip potential markdown blocks if Gemini stubbornly includes them
-        if mermaid_code.startswith("```mermaid"):
-            mermaid_code = mermaid_code[len("```mermaid"):].strip()
-        if mermaid_code.startswith("```"):
-            mermaid_code = mermaid_code[3:].strip()
-        if mermaid_code.endswith("```"):
-            mermaid_code = mermaid_code[:-3].strip()
-            
+        mermaid_code = strip_code_fences(raw_output)
+        if not mermaid_code:
+            raise ValueError("Empty diagram returned by AI.")
+
+        job_id = str(uuid.uuid4())
+        job_doc = {
+            "job_id": job_id,
+            "uid": uid,
+            "cost": cost,
+            "charged": not is_admin,
+            "refunded": False,
+            "description": description[:500],
+            "diagram_type": diagram_type,
+            "mermaid_code": mermaid_code,
+            "created_at": firestore.SERVER_TIMESTAMP,
+        }
+        db.collection("arch_kit_jobs").document(job_id).set(job_doc)
+
         return jsonify({
             "success": True,
+            "job_id": job_id,
             "mermaid_code": mermaid_code,
-            "credits_deducted": cost
+            "diagram_type": diagram_type,
+            "credits_deducted": 0 if is_admin else cost,
         })
-        
+
     except Exception as e:
-        print(f"[ERROR] Arch Kit generation failed: {e}")
-        # Refund on backend generation failure
+        print(f"[ERROR] Arch Kit generation failed for {uid}: {e}")
         try:
-            user_ref.update({'vault_credits': firestore.Increment(cost)})
+            refund_credits_tx(db, uid, user_email, cost)
         except Exception as refund_err:
             print(f"[CRITICAL] Arch Kit refund failed for {uid}: {refund_err}")
-            
-        return jsonify({"error": "Failed to generate diagram. Credits refunded.", "details": str(e)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": "Failed to generate diagram. Credits refunded.",
+        }), 500
 
 
-@arch_kit_bp.route('/refund', methods=['POST'])
+@arch_kit_bp.route("/refund", methods=["POST"])
 @require_auth
+@limiter.limit("15 per hour")
 def refund_credits():
     uid = g.user_id
-    user_email = g.get('user_email', '').lower()
-    is_admin = user_email in _ADMIN_EMAILS
-    
-    # This endpoint is called if the frontend fails to parse the Mermaid code.
-    if not db:
-        return jsonify({"error": "Database not connected."}), 500
+    user_email = g.get("user_email", "").lower()
 
-    user_ref = db.collection('users').document(uid)
-    cost = 15
-    
-    # Admins are not charged, so no refund needed
-    if is_admin:
+    if is_admin_email(user_email):
         return jsonify({"success": True, "message": "Admin user, no refund necessary."})
 
-    data = request.get_json()
-    reason = data.get('reason', 'parse_error')
-    
-    print(f"[INFO] Processing Arch Kit refund for {uid}. Reason: {reason}")
-    
+    db = _get_db()
+    if not db:
+        return jsonify({"success": False, "error": "Database not connected."}), 500
+
+    data = request.get_json(silent=True) or {}
+    job_id = (data.get("job_id") or "").strip()
+    reason = str(data.get("reason") or "parse_error")[:100]
+
+    if not job_id:
+        return jsonify({"success": False, "error": "Missing job_id for refund."}), 400
+
+    job_ref = db.collection("arch_kit_jobs").document(job_id)
+    user_ref = db.collection("users").document(uid)
+    transaction = db.transaction()
+
+    @firestore.transactional
+    def _process_refund(tx, j_ref, u_ref):
+        snap = j_ref.get(transaction=tx)
+        if not snap.exists:
+            return "not_found", 0
+
+        job_data = snap.to_dict() or {}
+        if job_data.get("uid") != uid:
+            return "forbidden", 0
+        if not job_data.get("charged", False):
+            return "not_charged", 0
+        if job_data.get("refunded", False):
+            return "already_refunded", 0
+
+        created_at = job_data.get("created_at")
+        if isinstance(created_at, datetime):
+            now = datetime.now(timezone.utc)
+            created_utc = created_at if created_at.tzinfo else created_at.replace(tzinfo=timezone.utc)
+            if now - created_utc > timedelta(minutes=15):
+                return "expired", 0
+
+        refund_amount = int(job_data.get("cost", 15))
+        tx.update(j_ref, {
+            "refunded": True,
+            "refund_reason": reason,
+            "refunded_at": firestore.SERVER_TIMESTAMP,
+        })
+        tx.update(u_ref, {"vault_credits": firestore.Increment(refund_amount)})
+        return "ok", refund_amount
+
     try:
-        user_ref.update({'vault_credits': firestore.Increment(cost)})
-        return jsonify({"success": True, "message": "Credits refunded."})
+        status, amount = _process_refund(transaction, job_ref, user_ref)
+        if status == "not_found":
+            return jsonify({"success": False, "error": "Generation job not found."}), 404
+        if status == "forbidden":
+            return jsonify({"success": False, "error": "Unauthorized for this job."}), 403
+        if status == "not_charged":
+            return jsonify({"success": False, "error": "No credits were charged for this job."}), 400
+        if status == "already_refunded":
+            return jsonify({"success": False, "error": "Credits already refunded for this job."}), 400
+        if status == "expired":
+            return jsonify({"success": False, "error": "Refund window (15 minutes) has expired."}), 400
+
+        return jsonify({
+            "success": True,
+            "message": f"Refunded {amount} Vault Credits.",
+            "refunded_amount": amount,
+        })
     except Exception as e:
-        print(f"[CRITICAL] Failed to process explicit refund for {uid}: {e}")
-        return jsonify({"error": "Failed to refund."}), 500
+        print(f"[CRITICAL] Failed to process refund for {uid}/{job_id}: {e}")
+        return jsonify({"success": False, "error": "Failed to process refund."}), 500
+
+
+@arch_kit_bp.route("/history", methods=["GET"])
+@require_auth
+def get_history():
+    db = _get_db()
+    if not db:
+        return jsonify({"success": False, "error": "Database not connected."}), 500
+
+    try:
+        docs = db.collection("arch_kit_jobs").where("uid", "==", g.user_id).stream()
+        items = []
+        for doc in docs:
+            d = doc.to_dict() or {}
+            items.append({
+                "job_id": d.get("job_id") or doc.id,
+                "description": d.get("description", ""),
+                "diagram_type": d.get("diagram_type", "architecture"),
+                "mermaid_code": d.get("mermaid_code", ""),
+                "refunded": bool(d.get("refunded", False)),
+                "created_at": _serialize_timestamp(d.get("created_at")),
+            })
+        items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+        return jsonify({"success": True, "history": items[:20]})
+    except Exception as e:
+        print(f"[ERROR] Arch Kit history failed: {e}")
+        return jsonify({"success": False, "error": "Failed to load history."}), 500
+
+
+@arch_kit_bp.route("/history/<job_id>", methods=["DELETE"])
+@require_auth
+def delete_history_item(job_id):
+    db = _get_db()
+    if not db:
+        return jsonify({"success": False, "error": "Database not connected."}), 500
+
+    try:
+        doc_ref = db.collection("arch_kit_jobs").document(job_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            return jsonify({"success": False, "error": "Diagram not found."}), 404
+        if (doc.to_dict() or {}).get("uid") != g.user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 403
+        doc_ref.delete()
+        return jsonify({"success": True})
+    except Exception as e:
+        print(f"[ERROR] Arch Kit delete failed: {e}")
+        return jsonify({"success": False, "error": "Failed to delete diagram."}), 500

@@ -3,7 +3,6 @@ import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ChevronDown, Rocket, CheckCircle2, Star, Zap } from 'lucide-react';
-import OceanWave from '../components/ui/OceanWave';
 
 const ProductHuntLaunch: React.FC = () => {
   return (
