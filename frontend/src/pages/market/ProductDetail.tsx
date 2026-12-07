@@ -25,13 +25,17 @@ import {
   TrendingUp,
   Mail,
   Clock,
+  Play,
+  Crown,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
 import SEOHead from '../../components/seo/SEOHead';
 import { auth } from '../../firebase';
 import { processMarketPayment } from '../../utils/marketPayment';
 import { API_URL } from '../../utils/api';
+import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
 import toast from 'react-hot-toast';
 
 interface Product {
@@ -41,6 +45,8 @@ interface Product {
   price_inr: number;
   category?: string;
   hours_saved?: string;
+  demo_url?: string;
+  is_bundle?: boolean;
   features: string[];
   tech_stack?: string[];
   file_size_label?: string;
@@ -63,6 +69,8 @@ const getIcon = (id: string) => {
       return <TrendingUp size={42} className="text-emerald-400" />;
     case 'saas_email_automation_kit':
       return <Mail size={42} className="text-indigo-400" />;
+    case 'all_access_mega_bundle':
+      return <Crown size={42} className="text-amber-400" />;
     case 'ux_audit_checklist':
       return <CheckSquare size={42} className="text-green-400" />;
     case 'ai_prompt_vault':
@@ -130,6 +138,12 @@ export default function ProductDetail() {
   const [alreadyPurchased, setAlreadyPurchased] = useState(false);
   const [accessLink, setAccessLink] = useState('');
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
+
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    setCurrency(next);
+    saveCurrency(next);
+  };
 
   const fetchProductDetails = useCallback(async () => {
     try {
@@ -158,10 +172,16 @@ export default function ProductDetail() {
       });
       const data = await res.json();
       if (data.success) {
-        const purchase = data.purchases.find((p: any) => p.product_id === id);
+        const directPurchase = data.purchases.find((p: any) => p.product_id === id);
+        const bundlePurchase = data.purchases.find((p: any) => p.product_id === 'all_access_mega_bundle');
+        const purchase = directPurchase || bundlePurchase;
         if (purchase) {
           setAlreadyPurchased(true);
-          setAccessLink(purchase.access_link);
+          setAccessLink(
+            bundlePurchase && id !== 'all_access_mega_bundle'
+              ? 'FIREBASE_STORAGE'
+              : purchase.access_link
+          );
         }
       }
     } catch (error) {
@@ -314,6 +334,14 @@ export default function ProductDetail() {
                         <Clock size={12} /> {product.hours_saved}
                       </span>
                     )}
+                    {product.demo_url && (
+                      <Link
+                        to={product.demo_url}
+                        className="inline-flex items-center gap-1 text-xs font-black text-slate-950 bg-teal-400 hover:bg-teal-300 px-3 py-1 rounded-full transition-colors"
+                      >
+                        <Play size={11} /> Launch Live Interactive Demo
+                      </Link>
+                    )}
                     {(product.tech_stack || []).map((t, i) => (
                       <span
                         key={i}
@@ -393,9 +421,29 @@ export default function ProductDetail() {
           <div className="lg:col-span-4">
             <div className="sticky top-28 bg-white/5 border border-white/20 rounded-[2rem] p-8 backdrop-blur-2xl shadow-2xl">
               <div className="mb-8">
-                <span className="text-slate-400 font-bold uppercase tracking-widest text-xs block mb-2">Total Price</span>
-                <div className="text-5xl font-black text-white tracking-tighter">₹{product.price_inr}</div>
-                <p className="text-sm text-slate-400 mt-2">One-time payment. Lifetime commercial use.</p>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-slate-400 font-bold uppercase tracking-widest text-xs">Total Price</span>
+                  <div className="inline-flex bg-white/5 border border-white/10 rounded-full p-0.5">
+                    {(['INR', 'USD'] as CurrencyCode[]).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => handleCurrencyChange(code)}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all ${
+                          currency === code ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-5xl font-black text-white tracking-tighter">{formatPrice(product.price_inr, currency)}</div>
+                <p className="text-sm text-slate-400 mt-2">
+                  {currency === 'USD'
+                    ? `Billed in INR (₹${product.price_inr}) via Razorpay/Cards/UPI · Lifetime access.`
+                    : 'One-time payment. Lifetime commercial use.'}
+                </p>
               </div>
 
               {!product.isComingSoon && (
@@ -415,14 +463,23 @@ export default function ProductDetail() {
                     <p className="text-emerald-400 font-bold text-sm mb-1">✓ Already Purchased</p>
                     <p className="text-xs text-slate-300">You have full access to this product.</p>
                   </div>
-                  <button
-                    onClick={handleDownload}
-                    disabled={isProcessing}
-                    className="w-full flex items-center justify-center gap-2 py-4 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-all border border-white/20 disabled:opacity-50"
-                  >
-                    {isProcessing ? <Loader2 className="animate-spin" size={18} /> : null}
-                    Download Product <ArrowRight size={18} />
-                  </button>
+                  {product.is_bundle ? (
+                    <Link
+                      to="/market"
+                      className="w-full flex items-center justify-center gap-2 py-4 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-all border border-white/20"
+                    >
+                      Explore All 15 Unlocked Kits <ArrowRight size={18} />
+                    </Link>
+                  ) : (
+                    <button
+                      onClick={handleDownload}
+                      disabled={isProcessing}
+                      className="w-full flex items-center justify-center gap-2 py-4 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-all border border-white/20 disabled:opacity-50"
+                    >
+                      {isProcessing ? <Loader2 className="animate-spin" size={18} /> : null}
+                      Download Product <ArrowRight size={18} />
+                    </button>
+                  )}
                 </div>
               ) : product.isComingSoon ? (
                 <button

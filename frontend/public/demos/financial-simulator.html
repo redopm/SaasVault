@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>36-Month SaaS Financial & Runway Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen p-6 md:p-8">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Investor-Grade Unit Economics Modeler</span>
+        <h1 class="text-2xl md:text-3xl font-black text-white mt-1">36-Month SaaS MRR, LTV:CAC & Cash Runway Simulator</h1>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="exportCSV()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">Export 36M CSV</button>
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">Print Investor Summary</button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Controls -->
+      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Model Drivers</h2>
+        <div><div class="flex justify-between text-xs mb-1"><span>ARPU (₹/mo)</span><strong id="vArpu" class="text-emerald-400">₹999</strong></div><input id="arpu" type="range" min="299" max="9999" value="999" oninput="runModel()" class="w-full accent-emerald-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Initial Paid Users</span><strong id="vInit" class="text-emerald-400">35</strong></div><input id="initUsers" type="range" min="5" max="300" value="35" oninput="runModel()" class="w-full accent-emerald-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Monthly Growth Rate</span><strong id="vGrowth" class="text-emerald-400">12%</strong></div><input id="growth" type="range" min="2" max="30" value="12" oninput="runModel()" class="w-full accent-emerald-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Monthly Churn %</span><strong id="vChurn" class="text-amber-400">4%</strong></div><input id="churn" type="range" min="1" max="15" value="4" oninput="runModel()" class="w-full accent-amber-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Blended CAC (₹)</span><strong id="vCac" class="text-blue-400">₹2,200</strong></div><input id="cac" type="range" min="500" max="15000" step="100" value="2200" oninput="runModel()" class="w-full accent-blue-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Monthly Fixed Burn (₹)</span><strong id="vBurn" class="text-rose-400">₹1,45,000</strong></div><input id="burn" type="range" min="30000" max="600000" step="5000" value="145000" oninput="runModel()" class="w-full accent-rose-400" /></div>
+        <div><div class="flex justify-between text-xs mb-1"><span>Starting Cash (₹)</span><strong id="vCash" class="text-white">₹15,00,000</strong></div><input id="cash" type="range" min="200000" max="5000000" step="50000" value="1500000" oninput="runModel()" class="w-full accent-teal-400" /></div>
+      </div>
+
+      <!-- KPIs + SVG Chart + Projection Table -->
+      <div class="lg:col-span-8 space-y-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Year 3 ARR</p><p id="kArr36" class="text-2xl font-black text-emerald-400 mt-1">-</p></div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">LTV : CAC Ratio</p><p id="kLtvCac" class="text-2xl font-black text-teal-400 mt-1">-</p></div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">CAC Payback</p><p id="kPayback" class="text-2xl font-black text-blue-400 mt-1">-</p></div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Break-Even Month</p><p id="kBreakeven" class="text-2xl font-black text-amber-400 mt-1">-</p></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">36-Month MRR Trajectory</h3>
+            <span class="text-xs text-emerald-400 font-bold" id="m36Users">-</span>
+          </div>
+          <svg id="mrrChart" viewBox="0 0 720 220" class="w-full h-56 bg-slate-950 rounded-2xl border border-slate-800 p-2"></svg>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300 mb-3">Milestone Snapshots (M6 · M12 · M24 · M36)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 border-b border-slate-800">
+                <tr><th class="py-2">Month</th><th class="py-2">Customers</th><th class="py-2">MRR</th><th class="py-2">ARR</th><th class="py-2">Cash Balance</th></tr>
+              </thead>
+              <tbody id="snapBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let rowsData = [];
+    function runModel() {
+      const A = +arpu.value, U0 = +initUsers.value, G = +growth.value / 100, C = +churn.value / 100, K = +cac.value, B = +burn.value, S = +cash.value;
+      vArpu.textContent = "₹" + A.toLocaleString("en-IN");
+      vInit.textContent = U0;
+      vGrowth.textContent = Math.round(G*100) + "%";
+      vChurn.textContent = Math.round(C*100) + "%";
+      vCac.textContent = "₹" + K.toLocaleString("en-IN");
+      vBurn.textContent = "₹" + B.toLocaleString("en-IN");
+      vCash.textContent = "₹" + S.toLocaleString("en-IN");
+
+      let users = U0, cashBal = S, breakeven = "M36+", addedBase = Math.max(8, Math.round(U0 * 0.45));
+      rowsData = [];
+      for (let m = 1; m <= 36; m++) {
+        const added = Math.round(addedBase * Math.pow(1 + G, m - 1));
+        const churned = Math.round(users * C);
+        users = Math.max(1, users + added - churned);
+        const mrr = users * A, arr = mrr * 12, gp = mrr * 0.86, net = gp - (B + added * K);
+        cashBal += net;
+        if (breakeven === "M36+" && net >= 0) breakeven = "M" + m;
+        rowsData.push({ m, users, mrr, arr, net, cashBal });
+      }
+      const last = rowsData[35], gm = 0.86, ltv = (A * gm) / Math.max(0.01, C);
+      kArr36.textContent = "₹" + (last.arr / 100000).toFixed(1) + "L";
+      kLtvCac.textContent = (ltv / K).toFixed(1) + "x";
+      kPayback.textContent = (K / (A * gm)).toFixed(1) + " mo";
+      kBreakeven.textContent = breakeven;
+      m36Users.textContent = last.users.toLocaleString("en-IN") + " active paying accounts by M36";
+
+      const maxMrr = Math.max(...rowsData.map(r => r.mrr), 1);
+      const pts = rowsData.map((r, i) => `${20 + (i / 35) * 680},${195 - (r.mrr / maxMrr) * 165}`).join(" ");
+      mrrChart.innerHTML = `<polyline fill="none" stroke="#10b981" stroke-width="3.5" points="${pts}" />` +
+        rowsData.filter((_, i) => i % 6 === 5).map(r => `<circle cx="${20 + ((r.m - 1)/35)*680}" cy="${195 - (r.mrr/maxMrr)*165}" r="4.5" fill="#2dd4bf" />`).join("");
+
+      snapBody.innerHTML = [5, 11, 23, 35].map(idx => {
+        const r = rowsData[idx];
+        return `<tr><td class="py-2.5 font-bold text-white">Month ${r.m}</td><td class="py-2.5">${r.users.toLocaleString("en-IN")}</td><td class="py-2.5 font-mono text-emerald-300">₹${r.mrr.toLocaleString("en-IN")}</td><td class="py-2.5 font-mono">₹${r.arr.toLocaleString("en-IN")}</td><td class="py-2.5 font-mono ${r.cashBal < 0 ? 'text-rose-400' : 'text-slate-200'}">₹${Math.round(r.cashBal).toLocaleString("en-IN")}</td></tr>`;
+      }).join("");
+    }
+    function exportCSV() {
+      const csv = ["Month,Users,MRR,ARR,NetEBITDA,EndingCash", ...rowsData.map(r => `${r.m},${r.users},${r.mrr},${r.arr},${Math.round(r.net)},${Math.round(r.cashBal)}`)].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "saas-36m-projection.csv";
+      a.click();
+    }
+    runModel();
+  </script>
+</body>
+</html>

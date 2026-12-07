@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Studio × Client Onboarding Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Top Agency Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg">A</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-extrabold text-white" id="agencyTitle">Apex Digital Studio</h1>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active Retainer</span>
+          </div>
+          <p class="text-xs text-slate-400">Client Portal · Project: <span class="text-slate-200 font-semibold">SaaS Web App Redesign Q4</span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 no-print">
+        <button onclick="exportStateJSON()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">Export Portal JSON</button>
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">Print / Save PDF</button>
+      </div>
+    </header>
+
+    <!-- KPI Row -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400 font-semibold">Onboarding Progress</p>
+        <p class="text-2xl font-black text-amber-400 mt-1" id="progressPct">67%</p>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
+          <div id="progressBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all" style="width:67%"></div>
+        </div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400 font-semibold">Current Sprint</p>
+        <p class="text-2xl font-black text-white mt-1">Week 2 / 6</p>
+        <p class="text-[11px] text-emerald-400 mt-1 font-semibold">On Track · Next Sync Thu 4 PM</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400 font-semibold">Contract Value</p>
+        <p class="text-2xl font-black text-white mt-1">₹1,80,000</p>
+        <p class="text-[11px] text-slate-400 mt-1">50% Deposit Paid · GST Compliant</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400 font-semibold">Pending Deliverables</p>
+        <p class="text-2xl font-black text-teal-400 mt-1" id="pendingCount">2 Actions</p>
+        <p class="text-[11px] text-slate-400 mt-1">Client Sign-Off Required</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Milestone Approval & Kickoff Checklist -->
+      <div class="lg:col-span-7 space-y-6">
+        <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-extrabold text-white">Client Onboarding Checklist & Approvals</h2>
+            <span class="text-xs text-slate-400">Click items to toggle sign-off</span>
+          </div>
+          <div id="checklistContainer" class="space-y-2.5"></div>
+        </section>
+
+        <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6">
+          <h2 class="text-lg font-extrabold text-white mb-4">Sprint Milestones & Invoices</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5">Milestone</th>
+                  <th class="py-2.5">Due Date</th>
+                  <th class="py-2.5">Amount</th>
+                  <th class="py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70 text-slate-300">
+                <tr>
+                  <td class="py-3 font-semibold text-white">M1: Discovery & Wireframes</td>
+                  <td class="py-3">Day 7</td>
+                  <td class="py-3 font-mono">₹90,000</td>
+                  <td class="py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300">Paid & Approved</span></td>
+                </tr>
+                <tr>
+                  <td class="py-3 font-semibold text-white">M2: High-Fidelity Design System</td>
+                  <td class="py-3">Day 21</td>
+                  <td class="py-3 font-mono">₹45,000</td>
+                  <td class="py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300">In Review</span></td>
+                </tr>
+                <tr>
+                  <td class="py-3 font-semibold text-white">M3: Production Handoff & QA</td>
+                  <td class="py-3">Day 42</td>
+                  <td class="py-3 font-mono">₹45,000</td>
+                  <td class="py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-400">Scheduled</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right: Live Intake Form + Shared Assets Vault -->
+      <div class="lg:col-span-5 space-y-6">
+        <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6">
+          <h2 class="text-lg font-extrabold text-white mb-1">Client Asset & Credential Intake</h2>
+          <p class="text-xs text-slate-400 mb-4">Saves automatically in browser localStorage.</p>
+          <form id="intakeForm" onsubmit="saveIntake(event)" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-300 block mb-1">Client Company & Brand URL</label>
+              <input id="fCompany" type="text" value="NovaCloud Analytics (https://novacloud.io)" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-300 block mb-1">Brand Colors / Figma Link</label>
+              <input id="fFigma" type="text" value="https://figma.com/file/novacloud-brand-kit" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-300 block mb-1">Target ICP & Key Conversion Goal</label>
+              <textarea id="fGoal" rows="3" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">Increase trial-to-paid conversion from 4.2% to 8% with clearer pricing & self-serve onboarding.</textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:brightness-110">Save Intake Brief</button>
+          </form>
+        </section>
+
+        <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6">
+          <h2 class="text-lg font-extrabold text-white mb-3">Quick Resource Vault</h2>
+          <ul class="space-y-2 text-xs text-slate-300">
+            <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <span>Master Service Agreement (Signed PDF)</span>
+              <span class="text-emerald-400 font-bold">Verified ✓</span>
+            </li>
+            <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <span>Slack Channel (#proj-novacloud-sync)</span>
+              <span class="text-amber-400 font-bold">Connected</span>
+            </li>
+            <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <span>Staging Preview URL</span>
+              <span class="text-teal-400 font-bold">Live</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_ITEMS = [
+      { id: 1, title: "Signed MSA & Scope of Work (SOW)", tag: "Legal", done: true },
+      { id: 2, title: "50% Kickoff Deposit Cleared (Invoice #INV-104)", tag: "Billing", done: true },
+      { id: 3, title: "Brand Assets, Logo SVG & Typography Uploaded", tag: "Brand", done: true },
+      { id: 4, title: "GitHub / Cloudflare / Analytics Access Granted", tag: "Access", done: true },
+      { id: 5, title: "Approve Low-Fidelity Wireframes (Home & Pricing)", tag: "Sign-Off", done: false },
+      { id: 6, title: "Approve Copywriting Draft & Customer Case Studies", tag: "Sign-Off", done: false }
+    ];
+    let items = JSON.parse(localStorage.getItem("agency_portal_items") || "null") || DEFAULT_ITEMS;
+
+    function renderChecklist() {
+      const box = document.getElementById("checklistContainer");
+      box.innerHTML = items.map(it => `
+        <button onclick="toggleItem(${it.id})" class="w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition ${it.done ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-950 border-slate-800 hover:border-amber-500/40'}">
+          <div class="flex items-center gap-3">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-black ${it.done ? 'bg-emerald-500 text-slate-950' : 'border border-slate-600 text-transparent'}">✓</span>
+            <span class="text-sm font-semibold ${it.done ? 'text-slate-300 line-through' : 'text-white'}">${it.title}</span>
+          </div>
+          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${it.tag}</span>
+        </button>
+      `).join("");
+      const done = items.filter(i => i.done).length;
+      const pct = Math.round((done / items.length) * 100);
+      document.getElementById("progressPct").textContent = pct + "%";
+      document.getElementById("progressBar").style.width = pct + "%";
+      document.getElementById("pendingCount").textContent = (items.length - done) + " Actions";
+    }
+    function toggleItem(id) {
+      items = items.map(i => i.id === id ? { ...i, done: !i.done } : i);
+      localStorage.setItem("agency_portal_items", JSON.stringify(items));
+      renderChecklist();
+    }
+    function saveIntake(e) {
+      e.preventDefault();
+      localStorage.setItem("agency_intake", JSON.stringify({
+        company: fCompany.value, figma: fFigma.value, goal: fGoal.value, savedAt: new Date().toISOString()
+      }));
+      alert("Intake brief saved cleanly!");
+    }
+    function exportStateJSON() {
+      const data = { items, intake: JSON.parse(localStorage.getItem("agency_intake") || "{}") };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "client-portal-snapshot.json";
+      a.click();
+    }
+    renderChecklist();
+  </script>
+</body>
+</html>

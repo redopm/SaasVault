@@ -21,10 +21,13 @@ import {
   TrendingUp,
   Mail,
   Clock,
+  Play,
+  Crown,
 } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import SEOHead from '../../components/seo/SEOHead';
 import { API_URL } from '../../utils/api';
+import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
 import toast from 'react-hot-toast';
 
 interface Product {
@@ -34,6 +37,8 @@ interface Product {
   price_inr: number;
   category?: string;
   hours_saved?: string;
+  demo_url?: string;
+  is_bundle?: boolean;
   features: string[];
   tech_stack?: string[];
   file_size_label?: string;
@@ -167,6 +172,12 @@ export default function MarketHome() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
+
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    setCurrency(next);
+    saveCurrency(next);
+  };
 
   useEffect(() => {
     fetchProducts();
@@ -195,11 +206,13 @@ export default function MarketHome() {
     }
   };
 
-  const liveCount = products.filter((p) => !p.isComingSoon).length;
+  const bundleProduct = products.find((p) => p.id === 'all_access_mega_bundle');
+  const storeCatalog = products.filter((p) => p.id !== 'all_access_mega_bundle');
+  const liveCount = storeCatalog.filter((p) => !p.isComingSoon).length;
   const filteredProducts =
     selectedCategory === 'all'
-      ? products
-      : products.filter((p) => p.category === selectedCategory);
+      ? storeCatalog
+      : storeCatalog.filter((p) => p.category === selectedCategory);
 
   return (
     <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-teal-500/30 pb-24">
@@ -254,12 +267,46 @@ export default function MarketHome() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-8"
+            className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-6"
           >
-            Inspect live previews, source file manifests, and ship your SaaS in hours instead of weeks.
+            Inspect live interactive sandboxes, source file manifests, and ship your SaaS in hours instead of weeks.
           </motion.p>
 
-          {/* Category Filter Pills */}
+          {/* Currency Switcher + Category Filter Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
+            <div className="inline-flex bg-white/5 border border-white/10 rounded-full p-1">
+              {(['INR', 'USD'] as CurrencyCode[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => handleCurrencyChange(code)}
+                  className={`px-3.5 py-1 rounded-full text-xs font-extrabold transition-all ${
+                    currency === code ? 'bg-white text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {code === 'INR' ? 'INR (₹)' : 'USD ($)'}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span className="text-slate-500 font-bold uppercase tracking-wider">Free Demos:</span>
+              {[
+                ['/demo/financial-simulator', 'Runway Simulator'],
+                ['/demo/gst-invoice', '18% GST Invoice'],
+                ['/demo/agency-portal', 'Client Portal'],
+                ['/demo/email-gallery', '16-Email Gallery'],
+              ].map(([href, lbl]) => (
+                <Link
+                  key={href}
+                  to={href}
+                  className="px-3 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-teal-300 font-bold hover:bg-teal-500/20 inline-flex items-center gap-1"
+                >
+                  <Play size={10} /> {lbl}
+                </Link>
+              ))}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-center gap-2">
             {CATEGORY_TABS.map((tab) => (
               <button
@@ -277,6 +324,31 @@ export default function MarketHome() {
             ))}
           </div>
         </div>
+
+        {/* All-Access Mega Bundle Anchor Banner */}
+        {!loading && bundleProduct && (
+          <div className="mb-10 rounded-3xl bg-gradient-to-r from-amber-500/15 via-teal-500/10 to-indigo-500/15 border border-amber-400/35 p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-2xl">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black uppercase tracking-wider">
+                <Crown size={13} /> Best Value · Save 74% vs Buying Individually
+              </div>
+              <h2 className="text-2xl md:text-3xl font-black text-white">{bundleProduct.name}</h2>
+              <p className="text-slate-300 text-sm leading-relaxed">{bundleProduct.description}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
+              <div className="text-right">
+                <p className="text-xs text-slate-400 line-through">{formatPrice(11485, currency)} value</p>
+                <p className="text-4xl font-black text-amber-300">{formatPrice(bundleProduct.price_inr, currency)}</p>
+              </div>
+              <Link
+                to="/product/all_access_mega_bundle"
+                className="px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm hover:brightness-110 transition-all shadow-lg inline-flex items-center gap-2"
+              >
+                Unlock Mega Bundle <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-4">
@@ -318,8 +390,13 @@ export default function MarketHome() {
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
                           <span className={`absolute bottom-3 right-3 px-3 py-1 text-xs font-black rounded-full backdrop-blur-md ${cfg.badge}`}>
-                            ₹{product.price_inr}
+                            {formatPrice(product.price_inr, currency)}
                           </span>
+                          {product.demo_url && (
+                            <span className="absolute top-3 right-3 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-full bg-slate-950/85 text-teal-300 border border-teal-400/40 backdrop-blur-md inline-flex items-center gap-1">
+                              <Play size={9} /> Live Demo
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <div className="p-7 pb-0">

@@ -545,9 +545,15 @@ def test_market_products_enriched_metadata(client):
     data = r.get_json()
     assert data["success"] is True
     products = data["products"]
-    assert len(products) == 15
+    assert len(products) == 16
     live_products = [p for p in products.values() if not p.get("isComingSoon")]
-    assert len(live_products) == 15
+    assert len(live_products) == 16
+    assert products["landing_kit_saas"]["price_inr"] == 499
+    assert products["agency_onboarding_kit"]["price_inr"] == 999
+    assert products["fullstack_saas_boilerplate"]["price_inr"] == 1999
+    assert products["all_access_mega_bundle"]["price_inr"] == 2999
+    assert products["all_access_mega_bundle"]["is_bundle"] is True
+    assert products["saas_financial_model_kit"]["demo_url"] == "/demo/financial-simulator"
     for prod in live_products:
         assert prod.get("preview_image", "").startswith("/previews/")
         assert prod.get("file_size_label")
@@ -699,3 +705,52 @@ def test_phase_a_tool_upgrades(client, fake_db):
     with patch("routes.pitchking_routes.generate_text", return_value=crit_json):
         cr = client.post("/api/pitchking/critique", json={"deck_data": {"slides": [{"type": "title"}]}}, headers=auth_headers())
     assert cr.status_code == 200 and cr.get_json()["critique"]["score"] == 82
+
+
+def test_mega_bundle_unlocks_all_kits_and_new_credit_plans(client, fake_db):
+    from routes.saas_market_routes import fulfill_market_order_tx
+
+    client.post("/api/user/init", headers=auth_headers())
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    fake_db.collection("pending_saas_market_orders").document("ord_bundle_1").set({
+        "uid": "uid_user_1",
+        "product_id": "all_access_mega_bundle",
+        "amount": 299900,
+        "status": "pending",
+    })
+    already, prod = fulfill_market_order_tx(
+        fake_db,
+        "ord_bundle_1",
+        "pay_bundle_1",
+        "uid_user_1",
+        {"product_id": "all_access_mega_bundle", "amount": 299900},
+    )
+    assert already is False and prod["is_bundle"] is True
+    assert fake_db.collections["users"]["uid_user_1"]["isPro"] is True
+    assert fake_db.collections["users"]["uid_user_1"]["hasAllAccessBundle"] is True
+    assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 525
+
+    # Owning Mega Bundle authorizes downloading individual Storage kits
+    class FakeBlob:
+        def exists(self):
+            return True
+
+        def generate_signed_url(self, expiration):
+            return "https://signed.example.com/fullstack_saas_boilerplate.zip"
+
+    class FakeBucket:
+        def blob(self, name):
+            return FakeBlob()
+
+    with patch("routes.saas_market_routes.storage.bucket", return_value=FakeBucket()):
+        dl = client.get("/api/saas-market/download/fullstack_saas_boilerplate", headers=auth_headers())
+    assert dl.status_code == 200
+    assert "signed.example.com" in dl.get_json()["url"]
+
+    # New credit plans (249 Weekend Pass / 699 Pro / 2499 Creator)
+    fake_rzp = MagicMock()
+    fake_rzp.order.create.return_value = {"id": "ord_weekend_249"}
+    with patch("routes.payment_routes._get_razorpay_client", return_value=(fake_rzp, "rzp_test_1")):
+        w = client.post("/api/payment/create-order", json={"amount": 249, "credits": 250, "type": "credits"}, headers=auth_headers())
+    assert w.status_code == 200 and w.get_json()["amount"] == 24900

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GST / Tax Invoice Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>@media print { .no-print { display: none; } body { background: white !important; } }</style>
+</head>
+<body class="bg-slate-100 text-slate-900 p-8 font-sans">
+  <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-xl p-10 border border-slate-200">
+    <div class="flex justify-between items-start border-b pb-6 mb-6">
+      <div>
+        <h1 class="text-3xl font-black tracking-tight text-slate-900" contenteditable="true">YOUR AGENCY NAME</h1>
+        <p class="text-xs text-slate-500 mt-1" contenteditable="true">GSTIN: 27AABCU9603R1ZM · Bengaluru, India · billing@agency.com</p>
+      </div>
+      <div class="text-right">
+        <span class="text-xs font-bold uppercase tracking-widest text-amber-600">Tax Invoice</span>
+        <p class="font-mono font-bold text-lg" contenteditable="true">#INV-2026-042</p>
+        <p class="text-xs text-slate-500" contenteditable="true">Due: Net 7 Days</p>
+      </div>
+    </div>
+    <div class="mb-6">
+      <p class="text-xs font-bold uppercase text-slate-400">Bill To</p>
+      <p class="font-bold text-slate-900" contenteditable="true">Client Company Pvt. Ltd.</p>
+      <p class="text-xs text-slate-500" contenteditable="true">Client GSTIN / Address · finance@client.com</p>
+    </div>
+    <table class="w-full text-sm mb-6" id="invTable">
+      <thead class="bg-slate-50 border-y text-xs uppercase text-slate-500">
+        <tr><th class="py-2 px-3 text-left">Service Description</th><th class="py-2 px-3 text-right">Qty</th><th class="py-2 px-3 text-right">Rate (₹)</th><th class="py-2 px-3 text-right">Amount</th></tr>
+      </thead>
+      <tbody id="rows">
+        <tr class="border-b"><td class="py-3 px-3" contenteditable="true">SaaS Product Design & Frontend Sprint (M1)</td><td class="py-3 px-3 text-right qty" contenteditable="true" oninput="calc()">1</td><td class="py-3 px-3 text-right rate" contenteditable="true" oninput="calc()">75000</td><td class="py-3 px-3 text-right font-mono line-total">75,000</td></tr>
+        <tr class="border-b"><td class="py-3 px-3" contenteditable="true">Conversion Copywriting & Analytics Setup</td><td class="py-3 px-3 text-right qty" contenteditable="true" oninput="calc()">1</td><td class="py-3 px-3 text-right rate" contenteditable="true" oninput="calc()">15000</td><td class="py-3 px-3 text-right font-mono line-total">15,000</td></tr>
+      </tbody>
+    </table>
+    <div class="flex justify-between items-center mb-6 no-print">
+      <button onclick="addRow()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">+ Add Line Item</button>
+      <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">Export / Print PDF</button>
+    </div>
+    <div class="ml-auto w-64 space-y-2 text-sm">
+      <div class="flex justify-between"><span class="text-slate-500">Subtotal</span><span id="sub" class="font-mono font-bold">₹90,000</span></div>
+      <div class="flex justify-between"><span class="text-slate-500">GST (18%)</span><span id="gst" class="font-mono font-bold">₹16,200</span></div>
+      <div class="flex justify-between border-t pt-2 text-base font-black"><span>Total Payable</span><span id="tot" class="font-mono text-amber-700">₹1,06,200</span></div>
+    </div>
+  </div>
+  <script>
+    function calc(){
+      let s=0;
+      document.querySelectorAll('#rows tr').forEach(tr=>{
+        const q=parseFloat(tr.querySelector('.qty').innerText)||0;
+        const r=parseFloat(tr.querySelector('.rate').innerText)||0;
+        const lt=q*r; s+=lt;
+        tr.querySelector('.line-total').innerText=lt.toLocaleString('en-IN');
+      });
+      const g=Math.round(s*0.18);
+      sub.innerText='₹'+s.toLocaleString('en-IN');
+      gst.innerText='₹'+g.toLocaleString('en-IN');
+      tot.innerText='₹'+(s+g).toLocaleString('en-IN');
+    }
+    function addRow(){
+      const tr=document.createElement('tr'); tr.className='border-b';
+      tr.innerHTML='<td class="py-3 px-3" contenteditable="true">New Deliverable</td><td class="py-3 px-3 text-right qty" contenteditable="true" oninput="calc()">1</td><td class="py-3 px-3 text-right rate" contenteditable="true" oninput="calc()">10000</td><td class="py-3 px-3 text-right font-mono line-total">10,000</td>';
+      rows.appendChild(tr); calc();
+    }
+  </script>
+</body>
+</html>

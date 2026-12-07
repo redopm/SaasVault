@@ -25,11 +25,16 @@ def _get_razorpay_client():
 
 # Single source of truth for Credit & Pro packs: amount in INR -> plan config
 CREDIT_PLANS = {
+    249: {"credits": 250, "tier": "weekend_pack", "months": 0, "is_pro": False},
     499: {"credits": 1000, "tier": "starter", "months": 1, "is_pro": False},
+    699: {"credits": 1500, "tier": "pro", "months": 1, "is_pro": True},
     999: {"credits": 3000, "tier": "pro", "months": 1, "is_pro": True},
+    2499: {"credits": 10000, "tier": "creator", "months": 1, "is_pro": True},
     5999: {"credits": 20000, "tier": "creator", "months": 1, "is_pro": True},
     4788: {"credits": 12000, "tier": "starter", "months": 12, "is_pro": False},
+    6588: {"credits": 18000, "tier": "pro", "months": 12, "is_pro": True},
     9588: {"credits": 36000, "tier": "pro", "months": 12, "is_pro": True},
+    23988: {"credits": 120000, "tier": "creator", "months": 12, "is_pro": True},
     57588: {"credits": 240000, "tier": "creator", "months": 12, "is_pro": True},
 }
 

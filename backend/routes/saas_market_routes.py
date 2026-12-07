@@ -87,6 +87,7 @@ MARKET_PRODUCTS = {
         "description": "Deployable Client Portal web app, interactive 18% GST invoice builder, agency proposal, Notion CRM CSVs & MSA/SOW legal contracts.",
         "category": "agency_ops",
         "hours_saved": "Saves 18+ setup hrs",
+        "demo_url": "/demo/agency-portal",
         "features": [
             "Deployable Interactive Client Portal Web App",
             "Auto-Calculating 18% GST Invoice & Proposal PDF Builders",
@@ -113,11 +114,12 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "fullstack_saas_boilerplate": {
-        "price_inr": 999,
+        "price_inr": 1999,
         "name": "Full-Stack SaaS Boilerplate (React + Flask + Razorpay)",
         "description": "Production multi-file React 19 + Flask starter pre-wired with AuthContext, Razorpay checkout, HMAC webhooks, SMTP mailer, Pytest & Docker/Nginx.",
         "category": "boilerplates_ui",
         "hours_saved": "Saves 40+ dev hrs",
+        "demo_url": "/demo/saas-boilerplate",
         "features": [
             "React 19 + TypeScript + Tailwind Dashboard & Billing Starter",
             "Flask Backend With Idempotent Razorpay HMAC Webhook",
@@ -150,6 +152,7 @@ MARKET_PRODUCTS = {
         "description": "Live Excel 36-month P&L/MRR & SAFE Cap Table workbooks (.xlsx) + interactive HTML Runway Simulator + 45-item Due Diligence Data Room.",
         "category": "finance_email",
         "hours_saved": "Saves 20+ modeling hrs",
+        "demo_url": "/demo/financial-simulator",
         "features": [
             "Formula-Linked 5-Tab SaaS 36-Month Excel Model (.xlsx)",
             "SAFE & Seed Round Cap Table Dilution Calculator (.xlsx)",
@@ -177,6 +180,7 @@ MARKET_PRODUCTS = {
         "description": "16 Gmail/Outlook-safe inline-CSS HTML emails covering Onboarding, OTP, Receipts, Dunning & Retention + interactive Desktop/Mobile Gallery.",
         "category": "finance_email",
         "hours_saved": "Saves 15+ design hrs",
+        "demo_url": "/demo/email-gallery",
         "features": [
             "16 Responsive Table-Based Inline-CSS Email Templates",
             "Interactive Browser Gallery With Desktop/Mobile Toggle",
@@ -202,7 +206,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "ux_audit_checklist": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "SaaS UX/UI Conversion Audit Checklist",
         "description": "A high-value PDF and Notion Checklist to audit your landing page conversion rates.",
         "category": "agency_ops",
@@ -221,7 +225,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_saas": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "SaaS Landing Page & Social Kit",
         "description": "Deployable HTML/CSS landing page + social media assets for Micro-SaaS founders. Netlify-ready in 30 seconds.",
         "category": "landing_kits",
@@ -249,7 +253,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_ai": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "AI Tool Landing Page Kit",
         "description": "Dark glassmorphism landing page + social kit for AI wrappers, chatbots, and generative tools. Ship your waitlist today.",
         "category": "landing_kits",
@@ -271,7 +275,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_agency": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "Agency Portfolio & Lead Gen Kit",
         "description": "Bold editorial portfolio landing page and social authority templates for freelancers and agencies charging premium rates.",
         "category": "landing_kits",
@@ -293,7 +297,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_ecommerce": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "E-commerce Store & Ads Kit",
         "description": "High-conversion D2C product landing page with scarcity mechanics, trust badges, and ad creative templates.",
         "category": "landing_kits",
@@ -315,7 +319,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_edtech": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "EdTech & Course Creator Kit",
         "description": "Trust-first course landing page with curriculum, instructor bio, student results sections + launch promo templates.",
         "category": "landing_kits",
@@ -337,7 +341,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_mobile": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "Mobile App Promo Kit",
         "description": "Device-mockup landing page and App Store screenshot templates for indie developers targeting 10,000+ downloads.",
         "category": "landing_kits",
@@ -359,7 +363,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_health": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "HealthTech & Clinic Kit",
         "description": "Calm, trust-first landing page for clinics, therapists, and digital health startups with booking & credential sections.",
         "category": "landing_kits",
@@ -381,7 +385,7 @@ MARKET_PRODUCTS = {
         "link": "FIREBASE_STORAGE",
     },
     "landing_kit_fintech": {
-        "price_inr": 999,
+        "price_inr": 499,
         "name": "FinTech & Web3 Startup Kit",
         "description": "Enterprise-grade deep navy landing page with security signals, data viz sections, and Twitter thread assets.",
         "category": "landing_kits",
@@ -401,6 +405,35 @@ MARKET_PRODUCTS = {
         "preview_image": "/previews/landing_kit_fintech.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
+    },
+    "all_access_mega_bundle": {
+        "price_inr": 2999,
+        "name": "Founder All-Access Mega Bundle (All 15 Kits + Pro Vault)",
+        "description": "Unlock every single boilerplate, UI kit, financial model, email pack, agency portal, landing kit + 126+ Prompt Vault + 500 AI Vault Credits.",
+        "category": "bundle",
+        "hours_saved": "Saves 200+ hrs total",
+        "is_bundle": True,
+        "demo_url": "/demo/saas-boilerplate",
+        "features": [
+            "Instant Access to All 15 Store Codebases & Templates (Worth ₹11,485)",
+            "Unlocks 126+ Battle-Tested AI Prompt Vault Forever",
+            "+500 Bonus AI Vault Credits Included Automatically",
+            "Lifetime Commercial License Across Unlimited Client & SaaS Projects",
+        ],
+        "tech_stack": ["All 15 ZIP Archives", "126+ Prompt Vault", "500 AI Credits", "Excel + React + Flask"],
+        "file_size_label": "All 15 Kits · 436+ KB",
+        "zip_contents": [
+            "fullstack_saas_boilerplate.zip (23 Files)",
+            "saas_financial_model_kit.zip (.xlsx + Simulator)",
+            "saas_email_automation_kit.zip (16 HTML Emails)",
+            "agency_onboarding_kit.zip (Client Portal + GST + Notion)",
+            "ecommerce_ui_kit.zip + saas_dashboard_ui_kit.zip",
+            "All 8 Niche HTML Landing Kits + UX Audit Checklist",
+            "+ Pro Prompt Vault & 500 AI Credits Unlocked on Account",
+        ],
+        "preview_image": "/previews/fullstack_saas_boilerplate.png",
+        "isComingSoon": False,
+        "link": "BUNDLE_ALL_ACCESS",
     },
 }
 
@@ -422,12 +455,17 @@ def fulfill_market_order_tx(db, order_id, payment_id, uid, order_data):
     purchase_ref = db.collection("saas_vault_purchases").document(f"{uid}_{product_id}_{payment_id}")
     pending_ref = db.collection("pending_saas_market_orders").document(order_id)
     tx_log_ref = db.collection("payment_transactions").document(order_id)
+    user_ref = db.collection("users").document(uid)
+    is_bundle = bool(product.get("is_bundle"))
+    bonus_credits = 500 if is_bundle else 0
     transaction = db.transaction()
 
     @firestore.transactional
     def _run(tx):
         if purchase_ref.get(transaction=tx).exists:
             return True
+
+        user_snap = user_ref.get(transaction=tx) if is_bundle else None
 
         tx.set(purchase_ref, {
             "uid": uid,
@@ -448,11 +486,24 @@ def fulfill_market_order_tx(db, order_id, payment_id, uid, order_data):
             "type": "market_product",
             "product_id": product_id,
             "amount_inr": product["price_inr"],
-            "credits_awarded": 0,
+            "credits_awarded": bonus_credits,
             "plan_tier": product["name"],
             "status": "captured",
             "created_at": firestore.SERVER_TIMESTAMP,
         })
+
+        if is_bundle:
+            bundle_fields = {
+                "hasAllAccessBundle": True,
+                "isPro": True,
+                "plan_tier": "mega_bundle",
+            }
+            if user_snap is not None and user_snap.exists:
+                bundle_fields["vault_credits"] = firestore.Increment(bonus_credits)
+                tx.update(user_ref, bundle_fields)
+            else:
+                bundle_fields["vault_credits"] = bonus_credits
+                tx.set(user_ref, bundle_fields, merge=True)
 
         tx.update(pending_ref, {
             "status": "fulfilled",
@@ -477,6 +528,8 @@ def get_products():
             "description": data["description"],
             "category": data.get("category", "all"),
             "hours_saved": data.get("hours_saved", ""),
+            "demo_url": data.get("demo_url", ""),
+            "is_bundle": bool(data.get("is_bundle", False)),
             "features": data["features"],
             "tech_stack": data.get("tech_stack", []),
             "file_size_label": data.get("file_size_label", ""),
@@ -537,6 +590,16 @@ def create_market_order():
         )
         if len(existing_purchases) > 0:
             return jsonify({"success": False, "error": "You have already purchased this product"}), 400
+
+        bundle_purchases = (
+            db.collection("saas_vault_purchases")
+            .where("uid", "==", uid)
+            .where("product_id", "==", "all_access_mega_bundle")
+            .limit(1)
+            .get()
+        )
+        if len(bundle_purchases) > 0:
+            return jsonify({"success": False, "error": "You already own this kit via All-Access Mega Bundle"}), 400
 
         amount_paise = int(product["price_inr"] * 100)
         order_data = {
@@ -662,9 +725,23 @@ def download_product(product_id):
                 .limit(1)
                 .get()
             )
-            if len(existing_purchases) == 0:
-                return jsonify({"success": False, "error": "Unauthorized: You have not purchased this product."}), 403
-            purchase_ref = existing_purchases[0].reference
+            if len(existing_purchases) > 0:
+                purchase_ref = existing_purchases[0].reference
+            else:
+                bundle_purchases = (
+                    db.collection("saas_vault_purchases")
+                    .where("uid", "==", g.user_id)
+                    .where("product_id", "==", "all_access_mega_bundle")
+                    .limit(1)
+                    .get()
+                )
+                user_snap = db.collection("users").document(g.user_id).get()
+                has_bundle_flag = bool((user_snap.to_dict() or {}).get("hasAllAccessBundle")) if user_snap.exists else False
+                if len(bundle_purchases) == 0 and not has_bundle_flag:
+                    return jsonify({"success": False, "error": "Unauthorized: You have not purchased this product."}), 403
+
+        if product.get("link") == "BUNDLE_ALL_ACCESS":
+            return jsonify({"success": True, "url": "https://tools.ikkish.in/market", "is_bundle": True})
 
         if product.get("link") != "FIREBASE_STORAGE":
             return jsonify({"success": True, "url": product["link"]})

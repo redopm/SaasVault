@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Full-Stack SaaS Boilerplate — Architecture & Live Dashboard Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-white font-sans min-h-screen flex">
+  <aside class="w-60 bg-slate-900/90 border-r border-slate-800 p-6 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center gap-2.5 mb-8">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 flex items-center justify-center font-black text-slate-950">S</div>
+        <span class="font-black text-lg tracking-tight">SaaSForge Kit</span>
+      </div>
+      <nav class="space-y-1.5 text-sm font-semibold">
+        <div class="px-3.5 py-2.5 rounded-xl bg-teal-500/15 text-teal-300 border border-teal-500/30">Dashboard Overview</div>
+        <div class="px-3.5 py-2.5 rounded-xl text-slate-400">Auth & Role Guard</div>
+        <div class="px-3.5 py-2.5 rounded-xl text-slate-400">Razorpay & Webhooks</div>
+        <div class="px-3.5 py-2.5 rounded-xl text-slate-400">SMTP Email Receipts</div>
+        <div class="px-3.5 py-2.5 rounded-xl text-slate-400">Docker & Nginx Deploy</div>
+      </nav>
+    </div>
+    <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
+      <p class="text-teal-400 font-bold">Production Verified</p>
+      <p class="text-slate-400 mt-1">React 19 + Flask + Pytest + HMAC Webhooks</p>
+    </div>
+  </aside>
+  <main class="flex-1 p-8 space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-widest text-teal-400">Full-Stack Production Boilerplate</span>
+        <h1 class="text-2xl font-black mt-1">Ship Auth, Credits, Billing & Deploy in 15 Minutes</h1>
+      </div>
+      <span class="px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">Webhook HMAC Verified ✓</span>
+    </div>
+    <div class="grid grid-cols-4 gap-4">
+      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Monthly Recurring Rev</p><p class="text-2xl font-black text-white mt-1">₹4,82,500</p><p class="text-xs text-emerald-400 mt-1">+24.8% MoM</p></div>
+      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Active Pro Subscribers</p><p class="text-2xl font-black text-teal-400 mt-1">483</p><p class="text-xs text-slate-400 mt-1">99.94% payment sync</p></div>
+      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Credit Burn / Day</p><p class="text-2xl font-black text-blue-400 mt-1">18,420</p><p class="text-xs text-slate-400 mt-1">Atomic Firestore tx</p></div>
+      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800"><p class="text-xs text-slate-400">Setup Time Saved</p><p class="text-2xl font-black text-amber-400 mt-1">40+ Hours</p><p class="text-xs text-slate-400 mt-1">Ready Nginx + Docker</p></div>
+    </div>
+    <div class="grid grid-cols-12 gap-6">
+      <div class="col-span-7 p-6 rounded-3xl bg-slate-900 border border-slate-800">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300 mb-4">Included Architecture Stack</h2>
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="font-bold text-white">frontend/src/hooks/useRazorpayCheckout.ts</span><span class="text-teal-400 font-mono">Order + Signature Verify</span></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="font-bold text-white">backend/routes/billing.py</span><span class="text-emerald-400 font-mono">Idempotent Webhook HMAC</span></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="font-bold text-white">backend/utils/mailer.py</span><span class="text-blue-400 font-mono">HTML Receipt Mailer</span></div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="font-bold text-white">deploy/docker-compose.yml + nginx.conf</span><span class="text-amber-400 font-mono">1-Command VPS Deploy</span></div>
+        </div>
+      </div>
+      <div class="col-span-5 p-6 rounded-3xl bg-gradient-to-br from-teal-500/15 to-blue-600/10 border border-teal-500/30">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-teal-300 mb-3">Automated Pytest Suite</h2>
+        <pre class="text-xs font-mono text-emerald-300 bg-slate-950/90 p-4 rounded-2xl border border-slate-800 leading-relaxed">tests/test_billing.py::test_health PASSED
+tests/test_billing.py::test_webhook_hmac PASSED
+
+=== 2 passed in 0.42s ===</pre>
+        <p class="text-xs text-slate-300 mt-4">Zero copy-pasting broken ChatGPT snippets. Clone, set `.env`, deploy.</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

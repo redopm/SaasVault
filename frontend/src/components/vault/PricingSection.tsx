@@ -6,6 +6,7 @@ import { loginWithGoogle } from '../../firebase';
 import { useAuth } from '../../context/useAuth';
 import { processPayment } from '../../utils/payment';
 import { API_URL } from '../../utils/api';
+import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
 
 type Plan = {
   name: string;
@@ -16,6 +17,7 @@ type Plan = {
   features: string[];
   popular?: boolean;
   comingSoon?: boolean;
+  isOneTime?: boolean;
   disclaimer?: string;
 };
 
@@ -23,8 +25,14 @@ export default function PricingSection() {
   const { user, refreshProfile } = useAuth();
   const [isYearly, setIsYearly] = useState(false);
   const [audience, setAudience] = useState<'individual' | 'team'>('individual');
+  const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
   const [processingPlan, setProcessingPlan] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    setCurrency(next);
+    saveCurrency(next);
+  };
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<{
@@ -58,8 +66,13 @@ export default function PricingSection() {
 
     setProcessingPlan(plan.name);
 
-    const chargeAmount = isYearly ? Number(plan.yearlyPrice) * 12 : Number(plan.monthlyPrice);
-    const totalCredits = isYearly ? plan.creditsPerMonth * 12 : plan.creditsPerMonth;
+    const chargeAmount = plan.isOneTime
+      ? Number(plan.monthlyPrice)
+      : isYearly
+      ? Number(plan.yearlyPrice) * 12
+      : Number(plan.monthlyPrice);
+    const totalCredits =
+      plan.isOneTime || !isYearly ? plan.creditsPerMonth : plan.creditsPerMonth * 12;
 
     try {
       const token = await currentUser.getIdToken();
@@ -113,29 +126,30 @@ export default function PricingSection() {
 
   const individualPlans: Plan[] = [
     {
-      name: 'Starter',
-      monthlyPrice: 499,
-      yearlyPrice: 399,
-      creditsPerMonth: 1000,
-      description: 'Perfect for exploring the Vault.',
+      name: 'Weekend Pass',
+      monthlyPrice: 249,
+      yearlyPrice: 249,
+      creditsPerMonth: 250,
+      isOneTime: true,
+      description: 'No subscription — instant top-up for one launch or deck.',
       features: [
-        '1000 AI Vault Credits / month',
-        'Access to all AI Generators',
-        'Remove all Watermarks',
+        '250 AI Vault Credits (One-Time)',
+        'Generate Pitch Decks, Portfolios & Diagrams',
+        'Zero Recurring Billing',
         'Standard Support',
       ],
       popular: false,
     },
     {
       name: 'Pro',
-      monthlyPrice: 999,
-      yearlyPrice: 799,
-      creditsPerMonth: 3000,
-      description: 'For professionals needing full AI + Prompt Vault power.',
+      monthlyPrice: 699,
+      yearlyPrice: 549,
+      creditsPerMonth: 1500,
+      description: 'Best for founders needing full AI + Prompt Vault power.',
       features: [
-        '3000 AI Vault Credits / month',
+        '1,500 AI Vault Credits / month',
         'Unlocks AI Prompt Vault (126+ Prompts)',
-        'Advanced Export (PPTX, PDF)',
+        'Advanced Export (PPTX, PDF, ZIP)',
         'Early Access to New Tools',
         'Remove all Watermarks',
         'Priority Support',
@@ -143,16 +157,16 @@ export default function PricingSection() {
       popular: true,
     },
     {
-      name: 'Creator',
-      monthlyPrice: 5999,
-      yearlyPrice: 4799,
-      creditsPerMonth: 20000,
-      description: 'Full access including Pro features & high credit volume.',
+      name: 'Creator / Agency',
+      monthlyPrice: 2499,
+      yearlyPrice: 1999,
+      creditsPerMonth: 10000,
+      description: 'High-volume AI power & full client commercial rights.',
       features: [
-        '20,000 AI Vault Credits / month',
+        '10,000 AI Vault Credits / month',
         'Unlocks AI Prompt Vault & All AI Tools',
-        'Commercial License *',
-        'Custom Domain Export',
+        'Commercial Client License *',
+        'Custom Portfolio & Whitepaper Exports',
         'Remove all Watermarks',
       ],
       popular: false,
@@ -259,9 +273,24 @@ export default function PricingSection() {
               SAVE 20%
             </span>
           </span>
+
+          <div className="inline-flex bg-white/5 border border-white/10 rounded-full p-1 ml-2">
+            {(['INR', 'USD'] as CurrencyCode[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => handleCurrencyChange(code)}
+                className={`px-3 py-1 rounded-full text-xs font-extrabold transition-all ${
+                  currency === code ? 'bg-white text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {code === 'INR' ? 'INR ₹' : 'USD $'}
+              </button>
+            ))}
+          </div>
         </div>
         <p className="text-slate-500 text-xs mt-4 font-medium uppercase tracking-widest">
-          All prices are inclusive of 18% GST
+          All prices are inclusive of 18% GST · Cards, UPI &amp; Global Payments Accepted
         </p>
 
         {/* Promo / Coupon Bar */}
@@ -382,15 +411,15 @@ export default function PricingSection() {
                   const baseDisplayPrice =
                     plan.monthlyPrice === 'Custom'
                       ? null
-                      : isYearly
-                      ? Number(plan.yearlyPrice)
-                      : Number(plan.monthlyPrice);
+                      : plan.isOneTime || !isYearly
+                      ? Number(plan.monthlyPrice)
+                      : Number(plan.yearlyPrice);
                   const discountedDisplayPrice =
                     baseDisplayPrice !== null && appliedCoupon
                       ? Math.max(0, Math.round(baseDisplayPrice * (1 - appliedCoupon.discountRate)))
                       : baseDisplayPrice;
                   const yearlyTotal =
-                    typeof plan.yearlyPrice === 'number' ? plan.yearlyPrice * 12 : 0;
+                    !plan.isOneTime && typeof plan.yearlyPrice === 'number' ? plan.yearlyPrice * 12 : 0;
                   const discountedYearlyTotal = appliedCoupon
                     ? Math.max(0, Math.round(yearlyTotal * (1 - appliedCoupon.discountRate)))
                     : yearlyTotal;
@@ -400,19 +429,21 @@ export default function PricingSection() {
                       <div className="flex items-end gap-2">
                         {baseDisplayPrice !== null && appliedCoupon && (
                           <span className="text-2xl font-bold text-slate-500 line-through mb-1">
-                            ₹{baseDisplayPrice}
+                            {formatPrice(baseDisplayPrice, currency)}
                           </span>
                         )}
                         <span className="text-5xl font-extrabold text-white">
-                          {discountedDisplayPrice === null ? 'Custom' : `₹${discountedDisplayPrice}`}
+                          {discountedDisplayPrice === null ? 'Custom' : formatPrice(discountedDisplayPrice, currency)}
                         </span>
                         {plan.monthlyPrice !== 'Custom' && (
-                          <span className="text-slate-400 font-medium mb-1">/ month</span>
+                          <span className="text-slate-400 font-medium mb-1">
+                            {plan.isOneTime ? '/ one-time' : '/ month'}
+                          </span>
                         )}
                       </div>
-                      {isYearly && plan.monthlyPrice !== 'Custom' && typeof plan.yearlyPrice === 'number' && (
+                      {isYearly && !plan.isOneTime && plan.monthlyPrice !== 'Custom' && typeof plan.yearlyPrice === 'number' && (
                         <p className="text-teal-400 text-sm mt-2 font-medium">
-                          Billed ₹{discountedYearlyTotal.toLocaleString()} annually ({(plan.creditsPerMonth * 12).toLocaleString()} credits)
+                          Billed {formatPrice(discountedYearlyTotal, currency)} annually ({(plan.creditsPerMonth * 12).toLocaleString()} credits)
                         </p>
                       )}
                     </>

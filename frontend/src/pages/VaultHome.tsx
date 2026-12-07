@@ -104,7 +104,7 @@ const tools = [
     type: 'Notion Kit',
     color: 'from-green-400 to-emerald-500',
     isComingSoon: false,
-    price: 999,
+    price: 499,
     productId: 'ux_audit_checklist',
   },
   {
@@ -126,7 +126,7 @@ const tools = [
     type: 'Design Kit',
     color: 'from-fuchsia-400 to-pink-500',
     isComingSoon: false,
-    price: 999,
+    price: 499,
     productId: 'landing_kit_saas',
   },
   {
@@ -148,7 +148,7 @@ const tools = [
     type: 'Codebase Kit',
     color: 'from-teal-400 to-cyan-500',
     isComingSoon: false,
-    price: 999,
+    price: 1999,
     productId: 'fullstack_saas_boilerplate',
   },
   {
@@ -263,9 +263,30 @@ export default function VaultHome() {
           Build <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Unstoppable</span>
         </h1>
 
-        <p className="text-xl md:text-3xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-12 drop-shadow-md">
+        <p className="text-xl md:text-3xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-8 drop-shadow-md">
           The ultimate collection of AI tools, UI wireframes, and business kits designed for hyper-growth founders.
         </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 mb-12">
+          <Link
+            to="/demo/financial-simulator"
+            className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-teal-300 backdrop-blur-md transition-colors"
+          >
+            Try Free 36M Runway Simulator
+          </Link>
+          <Link
+            to="/demo/gst-invoice"
+            className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-amber-300 backdrop-blur-md transition-colors"
+          >
+            Free 18% GST Invoice Tool
+          </Link>
+          <Link
+            to="/product/all_access_mega_bundle"
+            className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg hover:brightness-110 transition-all"
+          >
+            All-Access Bundle (All 15 Kits · ₹2,999)
+          </Link>
+        </div>
 
         <motion.div
           animate={{ y: [0, 10, 0] }}
