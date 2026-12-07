@@ -414,3 +414,115 @@ def delete_deck(deck_id):
         return jsonify({"success": False, "error": "Unauthorized"}), 403
     doc_ref.delete()
     return jsonify({"success": True})
+
+
+@pitchking_bp.route("/decks/<deck_id>/share", methods=["POST"])
+@require_auth
+def share_deck(deck_id):
+    """Enable public DocSend-style investor link for a saved deck."""
+    db = firestore.client()
+    doc_ref = db.collection("pitchking_decks").document(deck_id)
+    doc = doc_ref.get()
+    if not doc.exists:
+        return jsonify({"success": False, "error": "Deck not found. Save the deck first."}), 404
+    d = doc.to_dict() or {}
+    if d.get("uid") != g.user_id:
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    share_id = d.get("share_id") or uuid.uuid4().hex[:12]
+    updates = {"share_id": share_id, "is_public": True}
+    if "views" not in d:
+        updates["views"] = 0
+    doc_ref.set(updates, merge=True)
+
+    return jsonify({
+        "success": True,
+        "share_id": share_id,
+        "share_url": f"https://tools.ikkish.in/deck/{share_id}",
+    })
+
+
+@pitchking_bp.route("/shared/<share_id>", methods=["GET"])
+def get_shared_deck(share_id):
+    """Public investor viewer endpoint that increments deck view count."""
+    db = firestore.client()
+    docs = (
+        db.collection("pitchking_decks")
+        .where("share_id", "==", share_id)
+        .limit(1)
+        .stream()
+    )
+    matched = list(docs)
+    if not matched:
+        return jsonify({"success": False, "error": "Shared deck not found."}), 404
+
+    doc = matched[0]
+    d = doc.to_dict() or {}
+    if not d.get("is_public"):
+        return jsonify({"success": False, "error": "Deck sharing is disabled."}), 404
+
+    current_views = int(d.get("views") or 0) + 1
+    try:
+        doc.reference.update({"views": firestore.Increment(1)})
+    except Exception:
+        pass
+
+    return jsonify({
+        "success": True,
+        "title": d.get("title", "Investor Pitch Deck"),
+        "theme": d.get("theme", "aurora"),
+        "font": d.get("font", "font-inter"),
+        "deck_data": d.get("deck_data", {"slides": []}),
+        "views": current_views,
+    })
+
+
+@pitchking_bp.route("/critique", methods=["POST"])
+@require_auth
+@limiter.limit("10 per hour")
+def critique_deck():
+    """AI VC Roast & Investor Readiness Scorecard (10 Credits)."""
+    data = request.get_json(silent=True) or {}
+    deck_data = data.get("deck_data")
+    if not isinstance(deck_data, dict) or not (deck_data.get("slides") or []):
+        return jsonify({"success": False, "error": "Missing deck_data slides."}), 400
+
+    uid = g.user_id
+    user_email = g.get("user_email", "").lower()
+    db = firestore.client()
+    cost = 10
+    ok, is_admin = deduct_credits_tx(db, uid, user_email, cost)
+    if not ok:
+        return jsonify({"success": False, "error": "Insufficient Vault Credits (Requires 10)."}), 402
+
+    prompt = f"""
+You are a tough Sequoia / Y Combinator partner reviewing a startup pitch deck.
+Evaluate the slides below brutally and constructively. Return ONLY valid JSON:
+{{
+  "score": 78,
+  "verdict": "Concise 1-sentence investor verdict",
+  "strengths": ["Concrete strength 1", "Concrete strength 2"],
+  "red_flags": ["Specific investor concern 1", "Concern 2"],
+  "slide_fixes": [
+    {{"slide_title": "Slide title", "issue": "What feels weak/generic", "suggested_rewrite": "Stronger concrete rewrite"}}
+  ]
+}}
+
+Deck JSON:
+{json.dumps(deck_data)[:8000]}
+"""
+    try:
+        raw = generate_text(contents=prompt, temperature=0.35, response_mime_type="application/json")
+        critique = json.loads(strip_code_fences(raw))
+        return jsonify({
+            "success": True,
+            "critique": critique,
+            "credits_deducted": 0 if is_admin else cost,
+        })
+    except Exception as e:
+        print(f"[ERROR] PitchKing critique failed for {uid}: {e}")
+        try:
+            refund_credits_tx(db, uid, user_email, cost)
+        except Exception:
+            pass
+        return jsonify({"success": False, "error": "Failed to generate VC critique. Credits refunded."}), 500

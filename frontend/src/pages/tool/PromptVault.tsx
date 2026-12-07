@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Search, Copy, CheckCircle2, Lock, Sparkles, Filter } from 'lucide-react';
+import { ArrowLeft, Search, Copy, CheckCircle2, Lock, Sparkles, Filter, Bookmark, ExternalLink, SlidersHorizontal } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
 import SEOHead from '../../components/seo/SEOHead';
@@ -39,7 +39,38 @@ export default function PromptVault() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [brandVars, setBrandVars] = useState({ productName: '', audience: '', offer: '' });
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('prompt_vault_favs') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const itemsPerPage = 30;
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      localStorage.setItem('prompt_vault_favs', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const personalizeText = (raw: string) => {
+    let out = raw;
+    if (brandVars.productName.trim()) {
+      out = out.replace(/\[(?:YOUR )?(?:PRODUCT|SAAS|STARTUP|COMPANY|BRAND)(?: NAME)?\]/gi, brandVars.productName.trim());
+    }
+    if (brandVars.audience.trim()) {
+      out = out.replace(/\[(?:TARGET )?(?:AUDIENCE|ICP|CUSTOMER|NICHE|INDUSTRY)\]/gi, brandVars.audience.trim());
+    }
+    if (brandVars.offer.trim()) {
+      out = out.replace(/\[(?:OFFER|GOAL|CTA|VALUE PROP)\]/gi, brandVars.offer.trim());
+    }
+    return out;
+  };
 
   useEffect(() => {
     // Always fetch public freemium preview immediately
@@ -104,12 +135,13 @@ export default function PromptVault() {
       p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+    const matchesFav = !onlyFavorites || favorites.includes(p.id);
+    return matchesSearch && matchesCategory && matchesFav;
   });
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedCategory]);
+  }, [searchQuery, selectedCategory, onlyFavorites]);
 
   const totalPages = Math.ceil(filteredPrompts.length / itemsPerPage);
   const paginatedPrompts = filteredPrompts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -137,9 +169,42 @@ export default function PromptVault() {
             <Sparkles className="text-pink-500" size={40} />
             AI Prompt Vault
           </h1>
-          <p className="text-lg text-slate-600 max-w-2xl">
+          <p className="text-lg text-slate-600 max-w-2xl mb-6">
             A curated collection of {totalCount}+ expertly engineered AI prompts for SaaS founders, marketers, and engineers.
           </p>
+
+          {/* Variable Auto-Fill Personalizer Bar */}
+          <div className="bg-white/85 backdrop-blur-md border border-pink-200 rounded-2xl p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-pink-600 mb-3">
+              <SlidersHorizontal size={14} /> Personalize All Prompts Automatically
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={brandVars.productName}
+                onChange={(e) => setBrandVars({ ...brandVars, productName: e.target.value })}
+                placeholder="Your Product (e.g. FlowMetrics AI)"
+                aria-label="Personalize Product Name"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400"
+              />
+              <input
+                type="text"
+                value={brandVars.audience}
+                onChange={(e) => setBrandVars({ ...brandVars, audience: e.target.value })}
+                placeholder="Target ICP (e.g. B2B SaaS CTOs)"
+                aria-label="Personalize Audience"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400"
+              />
+              <input
+                type="text"
+                value={brandVars.offer}
+                onChange={(e) => setBrandVars({ ...brandVars, offer: e.target.value })}
+                placeholder="Core Offer / CTA (e.g. 14-day free trial)"
+                aria-label="Personalize Offer"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400"
+              />
+            </div>
+          </div>
         </div>
 
         {loading && (
@@ -171,13 +236,25 @@ export default function PromptVault() {
                       key={prompt.id}
                       className="bg-white rounded-3xl p-6 border border-pink-100 shadow-lg flex flex-col"
                     >
-                      <span className="inline-block px-3 py-1 bg-pink-100 text-pink-700 text-xs font-bold rounded-full w-fit mb-3">
-                        {prompt.category}
-                      </span>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="inline-block px-3 py-1 bg-pink-100 text-pink-700 text-xs font-bold rounded-full w-fit">
+                          {prompt.category}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(prompt.id)}
+                          aria-label="Bookmark prompt"
+                          className={`p-1.5 rounded-full transition-colors ${
+                            favorites.includes(prompt.id) ? 'text-pink-600 bg-pink-50' : 'text-slate-400 hover:text-pink-500'
+                          }`}
+                        >
+                          <Bookmark size={16} className={favorites.includes(prompt.id) ? 'fill-pink-600' : ''} />
+                        </button>
+                      </div>
                       <h3 className="text-xl font-bold text-slate-900 mb-2">{prompt.title}</h3>
                       <p className="text-slate-500 text-sm mb-4 flex-grow">{prompt.description}</p>
                       <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 h-24 overflow-hidden text-xs text-slate-600 font-mono mb-4">
-                        {prompt.promptText}
+                        {personalizeText(prompt.promptText)}
                       </div>
                       <button
                         onClick={() => setSelectedPrompt(prompt)}
@@ -252,7 +329,18 @@ export default function PromptVault() {
               </div>
 
               <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
-                <Filter size={20} className="text-slate-400 mr-2 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => setOnlyFavorites(!onlyFavorites)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
+                    onlyFavorites
+                      ? 'bg-pink-600 text-white shadow-md'
+                      : 'bg-white text-slate-700 border border-slate-200 hover:bg-pink-50'
+                  }`}
+                >
+                  <Bookmark size={13} className={onlyFavorites ? 'fill-white' : ''} /> Saved ({favorites.length})
+                </button>
+                <Filter size={20} className="text-slate-400 mr-1 shrink-0" />
                 {categories.map((cat) => (
                   <button
                     key={cat}
@@ -278,16 +366,28 @@ export default function PromptVault() {
                     animate={{ opacity: 1, y: 0 }}
                     className="bg-white rounded-3xl p-6 border border-pink-100 shadow-xl shadow-pink-500/5 hover:shadow-2xl hover:shadow-pink-500/10 transition-all flex flex-col group relative overflow-hidden"
                   >
-                    <span className="inline-block px-3 py-1 bg-pink-100 text-pink-700 text-xs font-bold rounded-full w-fit mb-4">
-                      {prompt.category}
-                    </span>
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="inline-block px-3 py-1 bg-pink-100 text-pink-700 text-xs font-bold rounded-full w-fit">
+                        {prompt.category}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(prompt.id)}
+                        aria-label="Bookmark prompt"
+                        className={`p-1.5 rounded-full transition-colors ${
+                          favorites.includes(prompt.id) ? 'text-pink-600 bg-pink-50' : 'text-slate-400 hover:text-pink-500'
+                        }`}
+                      >
+                        <Bookmark size={16} className={favorites.includes(prompt.id) ? 'fill-pink-600' : ''} />
+                      </button>
+                    </div>
                     <h3 className="text-xl font-bold text-slate-900 mb-2 leading-tight">{prompt.title}</h3>
                     <p className="text-slate-500 text-sm mb-6 flex-grow">{prompt.description}</p>
 
                     <div className="relative mt-auto">
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-50 to-transparent pointer-events-none h-24 bottom-0"></div>
                       <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 h-32 overflow-hidden text-sm text-slate-600 font-mono relative opacity-70">
-                        {prompt.promptText}
+                        {personalizeText(prompt.promptText)}
                       </div>
                     </div>
 
@@ -367,25 +467,41 @@ export default function PromptVault() {
               <div className="p-6 md:p-8 overflow-y-auto flex-1 bg-slate-50/50">
                 <p className="text-slate-600 mb-8 text-lg leading-relaxed">{selectedPrompt.description}</p>
                 <div className="bg-[#0f172a] rounded-2xl p-6 md:p-8 text-slate-300 font-mono text-sm leading-relaxed whitespace-pre-wrap shadow-inner overflow-x-auto selection:bg-pink-500/30">
-                  {selectedPrompt.promptText}
+                  {personalizeText(selectedPrompt.promptText)}
                 </div>
               </div>
 
-              <div className="p-6 border-t border-slate-100 bg-white">
+              <div className="p-6 border-t border-slate-100 bg-white flex flex-wrap gap-3">
                 <button
-                  onClick={() => handleCopy(selectedPrompt.id, selectedPrompt.promptText)}
-                  className="w-full flex items-center justify-center gap-2 py-4 bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white rounded-xl font-bold text-lg shadow-lg shadow-pink-500/30 transition-all"
+                  onClick={() => handleCopy(selectedPrompt.id, personalizeText(selectedPrompt.promptText))}
+                  className="flex-1 min-w-[200px] flex items-center justify-center gap-2 py-4 bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white rounded-xl font-bold text-base shadow-lg shadow-pink-500/30 transition-all"
                 >
                   {copiedId === selectedPrompt.id ? (
                     <>
-                      <CheckCircle2 size={24} className="text-white" /> Copied to Clipboard!
+                      <CheckCircle2 size={20} className="text-white" /> Copied to Clipboard!
                     </>
                   ) : (
                     <>
-                      <Copy size={24} /> Copy Full Prompt
+                      <Copy size={20} /> Copy Full Prompt
                     </>
                   )}
                 </button>
+                <a
+                  href={`https://chatgpt.com/?q=${encodeURIComponent(personalizeText(selectedPrompt.promptText))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm flex items-center gap-1.5"
+                >
+                  Open in ChatGPT <ExternalLink size={15} />
+                </a>
+                <a
+                  href={`https://claude.ai/new?q=${encodeURIComponent(personalizeText(selectedPrompt.promptText))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-4 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold text-sm flex items-center gap-1.5"
+                >
+                  Open in Claude <ExternalLink size={15} />
+                </a>
               </div>
             </motion.div>
           </div>

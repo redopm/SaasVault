@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Briefcase, Sparkles, Loader2, Copy, Download, Database, Play } from 'lucide-react';
+import { ArrowLeft, Briefcase, Sparkles, Loader2, Copy, Download, Database, Play, FileArchive } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
@@ -37,6 +37,10 @@ const SAMPLE_WORKSPACE = {
         { name: 'Owner', type: 'Person' },
         { name: 'Release', type: 'Date' },
       ],
+      sample_rows: [
+        { Status: 'In Progress', Priority: 'P0', Owner: 'CTO', Release: '2026-12-15' },
+        { Status: 'Planned', Priority: 'P1', Owner: 'Product', Release: '2026-12-28' },
+      ],
     },
     {
       name: 'B2B Sales & Pilot CRM',
@@ -45,6 +49,10 @@ const SAMPLE_WORKSPACE = {
         { name: 'Stage', type: 'Status' },
         { name: 'ACV ($)', type: 'Number' },
         { name: 'Next Follow-up', type: 'Date' },
+      ],
+      sample_rows: [
+        { Stage: 'Proposal Sent', 'ACV ($)': '12000', 'Next Follow-up': '2026-12-12' },
+        { Stage: 'Pilot Live', 'ACV ($)': '24000', 'Next Follow-up': '2026-12-20' },
       ],
     },
   ],
@@ -60,6 +68,7 @@ export default function NotionWorkspaceGen() {
   const [goals, setGoals] = useState('');
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [exportingZip, setExportingZip] = useState(false);
   const [workspace, setWorkspace] = useState<any>(null);
   const [combinedMarkdown, setCombinedMarkdown] = useState('');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -143,6 +152,33 @@ export default function NotionWorkspaceGen() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const downloadNotionZip = async () => {
+    if (!workspace) return;
+    setExportingZip(true);
+    try {
+      const res = await fetch(`${API_URL}/api/tools/notion-workspace/export-zip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace }),
+      });
+      if (!res.ok) throw new Error('ZIP export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(companyName || 'notion').toLowerCase().replace(/\s+/g, '-')}-notion-import.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded Notion-import ZIP (.md pages + .csv databases)!');
+    } catch {
+      toast.error('Failed to build Notion import ZIP.');
+    } finally {
+      setExportingZip(false);
+    }
   };
 
   return (
@@ -258,9 +294,17 @@ export default function NotionWorkspaceGen() {
                   <button
                     onClick={downloadMarkdown}
                     disabled={!combinedMarkdown}
-                    className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 rounded-lg text-xs font-bold text-white disabled:opacity-40 flex items-center gap-1.5"
+                    className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold text-slate-200 disabled:opacity-40 flex items-center gap-1.5"
                   >
                     <Download size={14} /> Export .md
+                  </button>
+                  <button
+                    onClick={downloadNotionZip}
+                    disabled={!workspace || exportingZip}
+                    className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 rounded-lg text-xs font-bold text-white disabled:opacity-40 flex items-center gap-1.5"
+                  >
+                    {exportingZip ? <Loader2 size={14} className="animate-spin" /> : <FileArchive size={14} />}
+                    Download Notion ZIP + CSVs
                   </button>
                 </div>
               </div>

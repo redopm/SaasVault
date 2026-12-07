@@ -599,3 +599,103 @@ def test_email_sender_mocked_smtp(monkeypatch):
     assert len(sent_messages) == 1
     assert sent_messages[0][1] == ["buyer@example.com"]
     assert "Growth" in sent_messages[0][2]
+
+
+def test_phase_a_tool_upgrades(client, fake_db):
+    import io
+    import zipfile
+
+    # 1. Notion Export ZIP (.md pages + .csv databases)
+    ws_payload = {
+        "workspace_name": "Acme Vault OS",
+        "overview": "Company system",
+        "pages": [{"icon": "🚀", "title": "Roadmap", "markdown_content": "# Q1 Goals\n- Launch"}],
+        "databases": [
+            {
+                "name": "CRM Leads",
+                "properties": [{"name": "Company", "type": "Title"}, {"name": "Stage", "type": "Select"}],
+                "sample_rows": [{"Company": "BetaCorp", "Stage": "Demo"}],
+            }
+        ],
+    }
+    zip_res = client.post("/api/tools/notion-workspace/export-zip", json={"workspace": ws_payload})
+    assert zip_res.status_code == 200
+    assert zip_res.mimetype == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(zip_res.data)) as zf:
+        names = zf.namelist()
+        assert "00_README_Notion_Import.md" in names
+        assert any(n.startswith("pages/") and n.endswith(".md") for n in names)
+        assert any(n.startswith("databases/") and n.endswith(".csv") for n in names)
+
+    # 2. DevPortfolio returns resume_html & renders tech/url
+    client.post("/api/user/init", headers=auth_headers())
+    fake_db.collections["users"]["uid_user_1"]["vault_credits"] = 200
+    port_json = json.dumps({
+        "name": "Dev One",
+        "headline": "Principal Engineer",
+        "about": "Distributed systems",
+        "skills": ["Python", "React"],
+        "projects": [{"name": "API Gateway", "description": "Fast proxy", "impact": "10ms p99", "tech": ["Go"], "url": "https://github.com/devone/gw"}],
+        "experience": [{"role": "Staff Eng", "company": "CloudCo", "period": "2024", "summary": "Led core infra"}],
+        "contact": "dev@example.com",
+    })
+    with patch("routes.vault_tools_routes.generate_text", return_value=port_json), patch("routes.vault_tools_routes._fetch_github_context", return_value={"profile": {"avatar_url": "https://avatars.githubusercontent.com/u/1", "followers": 42, "public_repos": 12}}):
+        pr = client.post("/api/tools/dev-portfolio/generate", json={"github_username": "devone"}, headers=auth_headers())
+    assert pr.status_code == 200
+    pr_data = pr.get_json()
+    assert "resume_html" in pr_data and "Principal Engineer" in pr_data["resume_html"]
+    assert "https://github.com/devone/gw" in pr_data["html_code"]
+    assert "https://avatars.githubusercontent.com/u/1" in pr_data["html_code"]
+
+    # 3. LeadMagnet returns cover-page HTML & linkedin_carousel
+    lm_json = json.dumps({
+        "title": "Churn Playbook",
+        "subtitle": "2026 Guide",
+        "executive_summary": "Reduce churn.",
+        "chapters": [{"number": i, "title": f"Ch {i}", "key_takeaway": "Key", "body": "Body", "bullets": ["A"]} for i in range(1, 7)],
+        "action_checklist": ["Step 1"],
+        "cta_section": {"headline": "Act", "description": "Now", "button_text": "Demo"},
+        "linkedin_carousel": [{"slide": i, "headline": f"H{i}", "body": f"B{i}"} for i in range(1, 6)],
+    })
+    with patch("routes.vault_tools_routes.generate_text", return_value=lm_json):
+        lr = client.post("/api/tools/lead-magnet/generate", json={"product_name": "RevAI", "topic": "Reduce SaaS churn by 35%", "accent_color": "#2563eb"}, headers=auth_headers())
+    assert lr.status_code == 200
+    lr_data = lr.get_json()
+    assert len(lr_data["linkedin_carousel"]) == 5
+    assert "#2563eb" in lr_data["html_code"]
+
+    # 4. ArchKit fix-syntax & spec-pack
+    with patch("routes.arch_kit_routes.generate_text", return_value="flowchart TD\n  A-->B"):
+        fx = client.post("/api/arch-kit/fix-syntax", json={"mermaid_code": "flowchart TD A->", "error_message": "Parse err"}, headers=auth_headers())
+    assert fx.status_code == 200 and "flowchart TD" in fx.get_json()["mermaid_code"]
+
+    spec_json = json.dumps({
+        "sql_schema": "CREATE TABLE items (id INT PRIMARY KEY);",
+        "api_endpoints": [{"method": "GET", "path": "/api/items", "auth": "JWT", "purpose": "List"}],
+        "cloud_cost_estimate": [{"component": "API", "tier": "VPS", "monthly_usd": "$10"}],
+        "scaling_notes": ["Add Redis cache"],
+    })
+    with patch("routes.arch_kit_routes.generate_text", return_value=spec_json):
+        sp = client.post("/api/arch-kit/spec-pack", json={"description": "Simple REST API with Postgres"}, headers=auth_headers())
+    assert sp.status_code == 200 and "CREATE TABLE items" in sp.get_json()["spec_pack"]["sql_schema"]
+
+    # 5. PitchKing share deck link + public viewer + VC critique
+    save_r = client.post("/api/pitchking/decks", json={"title": "Seed Deck", "deck_data": {"slides": [{"type": "title", "companyName": "SeedCo"}]}}, headers=auth_headers())
+    assert save_r.status_code == 200
+    deck_id = save_r.get_json()["deck_id"]
+
+    share_r = client.post(f"/api/pitchking/decks/{deck_id}/share", headers=auth_headers())
+    assert share_r.status_code == 200
+    share_id = share_r.get_json()["share_id"]
+
+    pub_r = client.get(f"/api/pitchking/shared/{share_id}")
+    assert pub_r.status_code == 200
+    pub_data = pub_r.get_json()
+    assert pub_data["title"] == "Seed Deck"
+    assert pub_data["views"] >= 1
+    assert "uid" not in pub_data
+
+    crit_json = json.dumps({"score": 82, "verdict": "Solid seed narrative", "strengths": ["Clear TAM"], "red_flags": ["Needs cohort retention"], "slide_fixes": []})
+    with patch("routes.pitchking_routes.generate_text", return_value=crit_json):
+        cr = client.post("/api/pitchking/critique", json={"deck_data": {"slides": [{"type": "title"}]}}, headers=auth_headers())
+    assert cr.status_code == 200 and cr.get_json()["critique"]["score"] == 82

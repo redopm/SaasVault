@@ -14,6 +14,10 @@ import {
   ImageDown,
   Trash2,
   Play,
+  Database,
+  Server,
+  DollarSign,
+  Wrench,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import mermaid from 'mermaid';
@@ -58,6 +62,39 @@ const SAMPLE_MERMAID = `flowchart TD
   end
   classDef default fill:#1e293b,stroke:#334155,stroke-width:2px,color:#f8fafc;`;
 
+const SAMPLE_SPEC_PACK = {
+  sql_schema: `CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  vault_credits INT NOT NULL DEFAULT 25,
+  plan_tier TEXT NOT NULL DEFAULT 'free',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  razorpay_order_id TEXT UNIQUE NOT NULL,
+  amount_inr INT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','captured','failed')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);`,
+  api_endpoints: [
+    { method: 'POST', path: '/api/v1/auth/session', auth: 'Firebase JWT', purpose: 'Verify user identity and issue active session profile' },
+    { method: 'POST', path: '/api/v1/jobs/generate', auth: 'Bearer + Rate Limit', purpose: 'Deduct credits atomically and queue AI worker job' },
+    { method: 'POST', path: '/api/v1/billing/webhook', auth: 'HMAC-SHA256', purpose: 'Verify Razorpay capture idempotently and unlock plan' },
+  ],
+  cloud_cost_estimate: [
+    { component: 'Edge & Static Hosting', tier: 'Cloudflare / Nginx VPS', monthly_usd: '$0–$5' },
+    { component: 'API + AI Workers', tier: '2x Gunicorn Workers (1–2 vCPU)', monthly_usd: '$10–$24' },
+    { component: 'Primary DB + Cache', tier: 'Firestore / Managed Postgres + Redis', monthly_usd: '$0–$15' },
+  ],
+  scaling_notes: [
+    'Cache hot read endpoints in Redis with 60s TTL to absorb Product Hunt spikes.',
+    'Wrap all credit deductions & webhook unlocks in idempotent DB transactions.',
+  ],
+};
+
 mermaid.registerLayoutLoaders(elkLayouts);
 
 export default function TechArchKit() {
@@ -70,6 +107,10 @@ export default function TechArchKit() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isProcessingRefund, setIsProcessingRefund] = useState(false);
+  const [isFixingSyntax, setIsFixingSyntax] = useState(false);
+  const [isGeneratingSpec, setIsGeneratingSpec] = useState(false);
+  const [specPack, setSpecPack] = useState<any>(null);
+  const [viewTab, setViewTab] = useState<'diagram' | 'sql' | 'api' | 'cost'>('diagram');
   const [showCodeEditor, setShowCodeEditor] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -186,8 +227,68 @@ export default function TechArchKit() {
     setDiagramType('architecture');
     setDescription(SAMPLE_DESCRIPTION);
     setMermaidCode(SAMPLE_MERMAID);
+    setSpecPack(SAMPLE_SPEC_PACK);
+    setViewTab('diagram');
     setZoom(1);
-    toast.success('Loaded sample cloud architecture diagram (0 Credits used)!');
+    toast.success('Loaded sample cloud diagram + DB/API spec pack (0 Credits used)!');
+  };
+
+  const handleAutoFixSyntax = async () => {
+    if (!mermaidCode) return;
+    if (!user) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsFixingSyntax(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_URL}/api/arch-kit/fix-syntax`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ mermaid_code: mermaidCode, error_message: renderError || '', diagram_type: diagramType }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not auto-fix');
+      setRenderError(null);
+      setMermaidCode(data.mermaid_code);
+      toast.success('Mermaid syntax auto-repaired (0 Credits used)!');
+    } catch (e: any) {
+      toast.error(e.message || 'Auto-fix failed.');
+    } finally {
+      setIsFixingSyntax(false);
+    }
+  };
+
+  const handleGenerateSpecPack = async () => {
+    if (description.trim().length < 5) {
+      toast.error('Please enter your system description first.');
+      return;
+    }
+    if (!user) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsGeneratingSpec(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_URL}/api/arch-kit/spec-pack`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ description, diagram_type: diagramType, mermaid_code: mermaidCode || '' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (res.status === 402) navigate('/#pricing');
+        throw new Error(data.error || 'Spec generation failed');
+      }
+      setSpecPack(data.spec_pack);
+      setViewTab('sql');
+      toast.success('Generated PostgreSQL Schema + REST API + Cost Breakdown!');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to generate spec pack.');
+    } finally {
+      setIsGeneratingSpec(false);
+    }
   };
 
   const handleGenerate = async () => {
@@ -487,8 +588,37 @@ export default function TechArchKit() {
             <div className="lg:col-span-2">
               <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden h-[620px] flex flex-col relative">
                 <div className="bg-slate-800/80 border-b border-slate-700 p-4 flex flex-wrap justify-between items-center gap-2">
-                  <h3 className="font-medium text-slate-200">Live Preview</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        ['diagram', 'Diagram'],
+                        ['sql', 'SQL Schema'],
+                        ['api', 'REST API'],
+                        ['cost', 'Cloud Cost'],
+                      ] as const
+                    ).map(([tId, tLabel]) => (
+                      <button
+                        key={tId}
+                        onClick={() => setViewTab(tId)}
+                        disabled={tId !== 'diagram' && !specPack}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-40 ${
+                          viewTab === tId ? 'bg-rose-500 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+                        }`}
+                      >
+                        {tLabel}
+                      </button>
+                    ))}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={handleGenerateSpecPack}
+                      disabled={isGeneratingSpec || description.length < 5}
+                      className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-bold text-white disabled:opacity-40 flex items-center gap-1.5"
+                      title="Generate PostgreSQL DDL, REST endpoints & Cloud Cost"
+                    >
+                      {isGeneratingSpec ? <Loader2 size={14} className="animate-spin" /> : <Database size={14} />}
+                      DB + API Spec (10 Cr)
+                    </button>
                     <button
                       onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
                       disabled={!mermaidCode || !!renderError}
@@ -582,13 +712,83 @@ export default function TechArchKit() {
                     </div>
                   )}
 
-                  {renderError && (
+                  {renderError && viewTab === 'diagram' && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                       <div className="max-w-md p-6 bg-red-500/10 rounded-2xl border border-red-500/20 text-red-400">
                         <AlertTriangle size={48} className="mb-4 mx-auto text-red-500" />
                         <h4 className="text-lg font-bold mb-2">Syntax Error</h4>
-                        <p className="text-sm opacity-90">{renderError}</p>
+                        <p className="text-sm opacity-90 mb-4">{renderError}</p>
+                        <button
+                          onClick={handleAutoFixSyntax}
+                          disabled={isFixingSyntax}
+                          className="px-4 py-2 bg-rose-500 hover:bg-rose-400 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                        >
+                          {isFixingSyntax ? <Loader2 size={14} className="animate-spin" /> : <Wrench size={14} />}
+                          AI Auto-Fix Syntax (Free)
+                        </button>
                       </div>
+                    </div>
+                  )}
+
+                  {specPack && viewTab === 'sql' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                          <Database size={16} /> PostgreSQL Schema DDL
+                        </h4>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(specPack.sql_schema || '');
+                            toast.success('Copied SQL DDL!');
+                          }}
+                          className="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold text-white"
+                        >
+                          Copy SQL
+                        </button>
+                      </div>
+                      <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-emerald-300 whitespace-pre-wrap">
+                        {specPack.sql_schema}
+                      </pre>
+                    </div>
+                  )}
+
+                  {specPack && viewTab === 'api' && (
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-bold uppercase tracking-wider text-blue-400 flex items-center gap-2 mb-3">
+                        <Server size={16} /> REST API Contract
+                      </h4>
+                      {(specPack.api_endpoints || []).map((ep: any, i: number) => (
+                        <div key={i} className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <span className="px-2.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-xs font-bold">{ep.method}</span>
+                            <code className="text-sm text-white font-mono">{ep.path}</code>
+                          </div>
+                          <span className="text-[11px] font-bold text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full">{ep.auth}</span>
+                          <p className="w-full text-xs text-slate-400 mt-1">{ep.purpose}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {specPack && viewTab === 'cost' && (
+                    <div className="space-y-4">
+                      <h4 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                        <DollarSign size={16} /> Estimated Cloud Infrastructure &amp; Scaling Notes
+                      </h4>
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        {(specPack.cloud_cost_estimate || []).map((c: any, i: number) => (
+                          <div key={i} className="p-4 bg-slate-950 border border-slate-800 rounded-xl">
+                            <p className="text-xs text-slate-400">{c.component}</p>
+                            <p className="text-lg font-black text-emerald-400 mt-1">{c.monthly_usd}</p>
+                            <p className="text-[11px] text-slate-500 mt-1">{c.tier}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <ul className="space-y-2 text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-4">
+                        {(specPack.scaling_notes || []).map((n: string, i: number) => (
+                          <li key={i}>• {n}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
@@ -596,7 +796,7 @@ export default function TechArchKit() {
                     ref={mermaidRef}
                     style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
                     className={`min-w-fit min-h-fit w-full flex justify-center transition-all duration-200 ${
-                      isGenerating || renderError ? 'opacity-0 hidden' : 'opacity-100'
+                      isGenerating || renderError || viewTab !== 'diagram' ? 'opacity-0 hidden' : 'opacity-100'
                     }`}
                   />
                 </div>

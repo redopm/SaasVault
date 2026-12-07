@@ -4,10 +4,14 @@ vault_tools_routes.py — AI-powered SaaS Vault Tools:
 2. B2B Lead Magnet Whitepaper Generator (/api/tools/lead-magnet/generate)
 3. Notion Workspace Generator (/api/tools/notion-workspace/generate)
 """
+import csv
 import html
+import io
 import json
+import re
+import zipfile
 import requests
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, send_file
 from firebase_admin import firestore
 from routes.auth import require_auth
 from extensions import limiter
@@ -66,7 +70,7 @@ def _fetch_github_context(username: str) -> dict:
     return profile_data
 
 
-def _build_portfolio_html(portfolio: dict, theme: str = "midnight") -> str:
+def _build_portfolio_html(portfolio: dict, theme: str = "midnight", github_profile: dict | None = None) -> str:
     palettes = {
         "midnight": {"bg": "#020617", "card": "#0f172a", "accent": "#2dd4bf", "text": "#f8fafc", "muted": "#94a3b8"},
         "emerald": {"bg": "#042f2e", "card": "#0f3d3e", "accent": "#34d399", "text": "#ecfdf5", "muted": "#a7f3d0"},
@@ -74,19 +78,56 @@ def _build_portfolio_html(portfolio: dict, theme: str = "midnight") -> str:
     }
     p = palettes.get(theme, palettes["midnight"])
     esc = html.escape
+    gh = github_profile or {}
+    avatar_url = str(gh.get("avatar_url") or portfolio.get("avatar_url") or "").strip()
+    followers = gh.get("followers")
+    repos_count = gh.get("public_repos")
+
+    avatar_block = (
+        f'<img src="{esc(avatar_url)}" alt="{esc(str(portfolio.get("name", "Developer")))}" '
+        f'class="w-20 h-20 rounded-2xl object-cover border-2" style="border-color:{p["accent"]}" />'
+        if avatar_url.startswith("http")
+        else ""
+    )
+    gh_stats_badge = (
+        f'<span class="px-3 py-1 rounded-full text-xs font-semibold border border-white/10" style="background:{p["card"]};color:{p["muted"]}">'
+        f'GitHub: {int(repos_count or 0)} repos · {int(followers or 0)} followers</span>'
+        if gh
+        else ""
+    )
 
     skills_html = "".join(
         f'<span class="px-3 py-1 rounded-full text-xs font-semibold border border-white/10" style="background:{p["card"]};color:{p["accent"]}">{esc(str(s))}</span>'
         for s in (portfolio.get("skills") or [])
     )
-    projects_html = "".join(
-        f'''<div class="p-6 rounded-2xl border border-white/10" style="background:{p["card"]}">
-            <h3 class="text-lg font-bold mb-2">{esc(str(proj.get("name", "")))}</h3>
-            <p class="text-sm mb-3" style="color:{p["muted"]}">{esc(str(proj.get("description", "")))}</p>
-            <div class="text-xs font-semibold" style="color:{p["accent"]}">{esc(str(proj.get("impact", "")))}</div>
+
+    proj_cards = []
+    for proj in (portfolio.get("projects") or []):
+        tech_badges = "".join(
+            f'<span class="px-2 py-0.5 rounded text-[11px] font-medium border border-white/10" style="color:{p["muted"]}">{esc(str(t))}</span>'
+            for t in (proj.get("tech") or [])
+        )
+        proj_url = str(proj.get("url") or "").strip()
+        link_html = (
+            f'<a href="{esc(proj_url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold underline" style="color:{p["accent"]}">View Repo &rarr;</a>'
+            if proj_url.startswith("http")
+            else ""
+        )
+        proj_cards.append(
+            f'''<div class="p-6 rounded-2xl border border-white/10 flex flex-col justify-between gap-3" style="background:{p["card"]}">
+            <div>
+              <h3 class="text-lg font-bold mb-2">{esc(str(proj.get("name", "")))}</h3>
+              <p class="text-sm mb-3" style="color:{p["muted"]}">{esc(str(proj.get("description", "")))}</p>
+              <div class="flex flex-wrap gap-1.5 mb-2">{tech_badges}</div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <span class="text-xs font-semibold" style="color:{p["accent"]}">{esc(str(proj.get("impact", "")))}</span>
+              {link_html}
+            </div>
         </div>'''
-        for proj in (portfolio.get("projects") or [])
-    )
+        )
+    projects_html = "".join(proj_cards)
+
     exp_html = "".join(
         f'''<div class="p-5 rounded-xl border border-white/10" style="background:{p["card"]}">
             <div class="flex justify-between flex-wrap gap-2 mb-1">
@@ -106,27 +147,95 @@ def _build_portfolio_html(portfolio: dict, theme: str = "midnight") -> str:
   <title>{esc(str(portfolio.get("name", "Developer")))} — Portfolio</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body style="background:{p["bg"]};color:{p["text"]}" class="min-h-screen font-sans antialiased px-6 py-16">
-  <main class="max-w-4xl mx-auto space-y-14">
+<body style="background:{p["bg"]};color:{p["text"]}" class="min-h-screen font-sans antialiased">
+  <nav class="sticky top-0 z-20 backdrop-blur-md border-b border-white/10 px-6 py-3" style="background:{p["bg"]}cc">
+    <div class="max-w-4xl mx-auto flex items-center justify-between text-xs font-bold">
+      <span style="color:{p["accent"]}">{esc(str(portfolio.get("name", "Developer")))}</span>
+      <div class="flex gap-5" style="color:{p["muted"]}">
+        <a href="#projects">Projects</a>
+        <a href="#experience">Experience</a>
+        <a href="#contact">Contact</a>
+      </div>
+    </div>
+  </nav>
+  <main class="max-w-4xl mx-auto space-y-14 px-6 py-14">
     <header class="space-y-4">
-      <p class="text-xs font-bold uppercase tracking-widest" style="color:{p["accent"]}">Senior Software Engineer</p>
-      <h1 class="text-5xl font-black tracking-tight">{esc(str(portfolio.get("name", "")))}</h1>
+      <div class="flex items-center gap-5 flex-wrap">
+        {avatar_block}
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest mb-1" style="color:{p["accent"]}">Senior Software Engineer</p>
+          <h1 class="text-5xl font-black tracking-tight">{esc(str(portfolio.get("name", "")))}</h1>
+        </div>
+      </div>
       <p class="text-xl font-medium" style="color:{p["muted"]}">{esc(str(portfolio.get("headline", "")))}</p>
       <p class="text-base leading-relaxed max-w-2xl" style="color:{p["muted"]}">{esc(str(portfolio.get("about", "")))}</p>
-      <div class="flex flex-wrap gap-2 pt-2">{skills_html}</div>
+      <div class="flex flex-wrap gap-2 pt-2">{gh_stats_badge}{skills_html}</div>
     </header>
-    <section class="space-y-4">
+    <section id="projects" class="space-y-4">
       <h2 class="text-2xl font-bold">Featured Projects</h2>
       <div class="grid md:grid-cols-2 gap-5">{projects_html}</div>
     </section>
-    <section class="space-y-4">
+    <section id="experience" class="space-y-4">
       <h2 class="text-2xl font-bold">Experience</h2>
       <div class="space-y-4">{exp_html}</div>
     </section>
-    <footer class="pt-8 border-t border-white/10 text-sm" style="color:{p["muted"]}">
+    <footer id="contact" class="pt-8 border-t border-white/10 text-sm" style="color:{p["muted"]}">
       {esc(str(portfolio.get("contact", "")))}
     </footer>
   </main>
+</body>
+</html>"""
+
+
+def _build_ats_resume_html(portfolio: dict) -> str:
+    esc = html.escape
+    skills_line = ", ".join(esc(str(s)) for s in (portfolio.get("skills") or []))
+    projects_block = "".join(
+        f'''<div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;">
+            <span>{esc(str(p.get("name", "")))}</span>
+            <span style="color:#475569;font-weight:600;">{esc(str(p.get("impact", "")))}</span>
+          </div>
+          <p style="margin:2px 0 0 0;font-size:12px;color:#1e293b;">{esc(str(p.get("description", "")))}</p>
+        </div>'''
+        for p in (portfolio.get("projects") or [])
+    )
+    exp_block = "".join(
+        f'''<div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;">
+            <span>{esc(str(e.get("role", "")))} — {esc(str(e.get("company", "")))}</span>
+            <span style="color:#475569;font-weight:600;">{esc(str(e.get("period", "")))}</span>
+          </div>
+          <p style="margin:2px 0 0 0;font-size:12px;color:#1e293b;">{esc(str(e.get("summary", "")))}</p>
+        </div>'''
+        for e in (portfolio.get("experience") or [])
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{esc(str(portfolio.get("name", "Resume")))} — ATS Resume</title>
+  <style>
+    @page {{ margin: 0.6in; }}
+    body {{ font-family: Arial, Helvetica, sans-serif; color: #0f172a; max-width: 780px; margin: 24px auto; padding: 0 20px; line-height: 1.45; }}
+    h1 {{ font-size: 24px; margin: 0 0 4px 0; }}
+    h2 {{ font-size: 12px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1.5px solid #0f172a; padding-bottom: 3px; margin: 16px 0 8px 0; }}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{esc(str(portfolio.get("name", "")))}</h1>
+    <div style="font-size:13px;font-weight:600;color:#334155;">{esc(str(portfolio.get("headline", "")))}</div>
+    <div style="font-size:12px;color:#475569;margin-top:4px;">{esc(str(portfolio.get("contact", "")))}</div>
+  </header>
+  <h2>Summary</h2>
+  <p style="font-size:12px;margin:0;">{esc(str(portfolio.get("about", "")))}</p>
+  <h2>Technical Skills</h2>
+  <p style="font-size:12px;margin:0;">{skills_line}</p>
+  <h2>Experience</h2>
+  {exp_block}
+  <h2>Selected Engineering Projects</h2>
+  {projects_block}
 </body>
 </html>"""
 
@@ -186,11 +295,13 @@ Return ONLY valid JSON with this exact schema:
     try:
         raw = generate_text(contents=prompt, temperature=0.4, response_mime_type="application/json")
         portfolio = json.loads(strip_code_fences(raw))
-        html_code = _build_portfolio_html(portfolio, theme)
+        html_code = _build_portfolio_html(portfolio, theme, github_profile=gh_context.get("profile"))
+        resume_html = _build_ats_resume_html(portfolio)
         return jsonify({
             "success": True,
             "portfolio": portfolio,
             "html_code": html_code,
+            "resume_html": resume_html,
             "credits_deducted": 0 if is_admin else cost,
         })
     except Exception as e:
@@ -215,6 +326,10 @@ def generate_lead_magnet():
     topic = (data.get("topic") or "").strip()[:500]
     cta = (data.get("cta") or "Book a 15-min Strategy Demo").strip()[:200]
     tone = (data.get("tone") or "Executive & Data-Driven").strip()[:80]
+    allowed_colors = {"#0d9488", "#2563eb", "#7c3aed", "#e11d48", "#d97706"}
+    accent_color = (data.get("accent_color") or "#0d9488").strip().lower()
+    if accent_color not in allowed_colors:
+        accent_color = "#0d9488"
 
     if len(product_name) < 2 or len(topic) < 5:
         return jsonify({"success": False, "error": "Please provide product name and whitepaper topic."}), 400
@@ -251,9 +366,16 @@ Return ONLY valid JSON:
     }}
   ],
   "action_checklist": ["Checklist item 1", "Checklist item 2", "Checklist item 3", "Checklist item 4", "Checklist item 5"],
-  "cta_section": {{"headline": "Ready to act?", "description": "Short conversion pitch", "button_text": "{cta}"}}
+  "cta_section": {{"headline": "Ready to act?", "description": "Short conversion pitch", "button_text": "{cta}"}},
+  "linkedin_carousel": [
+    {{"slide": 1, "headline": "Hook headline", "body": "Punchy stat or problem"}},
+    {{"slide": 2, "headline": "Core insight", "body": "2-sentence breakdown"}},
+    {{"slide": 3, "headline": "Framework step", "body": "Actionable tactic"}},
+    {{"slide": 4, "headline": "Case proof", "body": "Before vs After impact"}},
+    {{"slide": 5, "headline": "Get the full guide", "body": "{cta}"}}
+  ]
 }}
-Include EXACTLY 6 chapters.
+Include EXACTLY 6 chapters and 5 LinkedIn carousel slides.
 """
     try:
         raw = generate_text(contents=prompt, temperature=0.5, response_mime_type="application/json")
@@ -277,22 +399,38 @@ Include EXACTLY 6 chapters.
         markdown = "\n".join(md_lines)
 
         esc = html.escape
+        toc_rows = "".join(
+            f'<li style="padding:6px 0;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;">'
+            f'<span><strong>Chapter {esc(str(c.get("number","")))}:</strong> {esc(str(c.get("title","")))}</span>'
+            f'<span style="color:{accent_color};font-weight:700;">p.{idx+2}</span></li>'
+            for idx, c in enumerate(wp.get("chapters") or [])
+        )
         chapters_html = "".join(
-            f'''<section style="margin-bottom:28px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
-                <h2 style="margin:0 0 8px 0;color:#0f172a;">Chapter {esc(str(c.get("number","")))}: {esc(str(c.get("title","")))}</h2>
-                <p style="background:#f0fdfa;border-left:4px solid #0d9488;padding:10px 14px;font-weight:600;color:#115e59;">{esc(str(c.get("key_takeaway","")))}</p>
+            f'''<section style="margin-bottom:28px;padding:24px;border:1px solid #e2e8f0;border-radius:14px;page-break-inside:avoid;">
+                <p style="margin:0 0 4px 0;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:{accent_color};">Chapter {esc(str(c.get("number","")))}</p>
+                <h2 style="margin:0 0 12px 0;color:#0f172a;font-size:22px;">{esc(str(c.get("title","")))}</h2>
+                <p style="background:{accent_color}14;border-left:4px solid {accent_color};padding:12px 14px;font-weight:600;color:#0f172a;">{esc(str(c.get("key_takeaway","")))}</p>
                 <p style="line-height:1.7;color:#334155;">{esc(str(c.get("body","")))}</p>
-                <ul>{"".join(f"<li>{esc(str(b))}</li>" for b in (c.get("bullets") or []))}</ul>
+                <ul style="color:#334155;line-height:1.6;">{"".join(f"<li>{esc(str(b))}</li>" for b in (c.get("bullets") or []))}</ul>
             </section>'''
             for c in (wp.get("chapters") or [])
         )
-        html_code = f"""<!doctype html><html><head><meta charset="utf-8"><title>{esc(str(wp.get("title","Whitepaper")))}</title></head>
-<body style="font-family:Inter,Arial,sans-serif;max-width:800px;margin:40px auto;padding:0 24px;color:#0f172a;">
-  <h1 style="font-size:36px;margin-bottom:8px;">{esc(str(wp.get("title","")))}</h1>
-  <p style="font-size:18px;color:#475569;margin-bottom:28px;">{esc(str(wp.get("subtitle","")))}</p>
+        html_code = f"""<!doctype html><html><head><meta charset="utf-8"><title>{esc(str(wp.get("title","Whitepaper")))}</title>
+<style>@media print {{ .cover {{ page-break-after: always; }} }}</style></head>
+<body style="font-family:Inter,Arial,sans-serif;max-width:820px;margin:0 auto;padding:28px 24px;color:#0f172a;">
+  <div class="cover" style="background:linear-gradient(135deg,#020617 0%,#0f172a 100%);color:#f8fafc;padding:48px 40px;border-radius:20px;border-top:6px solid {accent_color};margin-bottom:36px;">
+    <p style="margin:0 0 14px 0;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:{accent_color};">{esc(product_name)} · B2B Executive Report</p>
+    <h1 style="font-size:38px;line-height:1.15;margin:0 0 14px 0;">{esc(str(wp.get("title","")))}</h1>
+    <p style="font-size:18px;color:#cbd5e1;margin:0 0 28px 0;">{esc(str(wp.get("subtitle","")))}</p>
+    <p style="font-size:12px;color:#94a3b8;margin:0;">Prepared for {esc(target_audience or "SaaS Decision Makers")}</p>
+  </div>
+  <div style="background:#f8fafc;padding:24px;border-radius:14px;border:1px solid #e2e8f0;margin-bottom:28px;">
+    <h2 style="margin-top:0;font-size:16px;text-transform:uppercase;letter-spacing:1px;color:{accent_color};">Table of Contents</h2>
+    <ul style="list-style:none;padding:0;margin:0;">{toc_rows}</ul>
+  </div>
   <div style="background:#0f172a;color:#f8fafc;padding:24px;border-radius:14px;margin-bottom:32px;">
-    <h2 style="margin-top:0;color:#2dd4bf;">Executive Summary</h2>
-    <p style="line-height:1.7;">{esc(str(wp.get("executive_summary","")))}</p>
+    <h2 style="margin-top:0;color:{accent_color};">Executive Summary</h2>
+    <p style="line-height:1.7;color:#e2e8f0;">{esc(str(wp.get("executive_summary","")))}</p>
   </div>
   {chapters_html}
 </body></html>"""
@@ -302,6 +440,7 @@ Include EXACTLY 6 chapters.
             "whitepaper": wp,
             "markdown": markdown,
             "html_code": html_code,
+            "linkedin_carousel": wp.get("linkedin_carousel") or [],
             "credits_deducted": 0 if is_admin else cost,
         })
     except Exception as e:
@@ -399,3 +538,64 @@ Include 5 pages and 3 databases.
         except Exception:
             pass
         return jsonify({"success": False, "error": "Failed to generate Notion workspace. Credits refunded."}), 500
+
+
+@vault_tools_bp.route("/notion-workspace/export-zip", methods=["POST"])
+@limiter.limit("30 per hour")
+def export_notion_zip():
+    """Package Notion pages (*.md) + databases (*.csv) into an import-ready ZIP archive."""
+    data = request.get_json(silent=True) or {}
+    ws = data.get("workspace")
+    if not isinstance(ws, dict):
+        return jsonify({"success": False, "error": "Missing workspace object."}), 400
+
+    ws_name = str(ws.get("workspace_name") or "Notion Workspace")
+    slug = re.sub(r"[^a-z0-9]+", "-", ws_name.lower()).strip("-") or "notion-workspace"
+    buf = io.BytesIO()
+
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        readme = (
+            f"# {ws_name}\n\n{ws.get('overview', '')}\n\n"
+            "## How to Import Into Notion in 30 Seconds\n"
+            "1. Unzip this folder on your computer.\n"
+            "2. Open Notion -> Settings & Members -> Import -> Markdown & CSV.\n"
+            "3. Upload the `.md` files in `pages/` and `.csv` tables in `databases/` to build live linked pages & databases.\n"
+        )
+        zf.writestr("00_README_Notion_Import.md", readme)
+
+        for idx, page in enumerate(ws.get("pages") or [], start=1):
+            p_title = str(page.get("title") or f"Page_{idx}")
+            p_slug = re.sub(r"[^a-z0-9]+", "_", p_title.lower()).strip("_") or f"page_{idx}"
+            md_body = f"# {page.get('icon', '')} {p_title}\n\n{page.get('markdown_content', '')}\n"
+            zf.writestr(f"pages/{idx:02d}_{p_slug}.md", md_body)
+
+        for idx, db_item in enumerate(ws.get("databases") or [], start=1):
+            db_name = str(db_item.get("name") or f"Database_{idx}")
+            db_slug = re.sub(r"[^a-z0-9]+", "_", db_name.lower()).strip("_") or f"db_{idx}"
+            props = [str(p.get("name") or "").strip() for p in (db_item.get("properties") or []) if p.get("name")]
+            sample_rows = db_item.get("sample_rows") or []
+            row_keys = []
+            for r in sample_rows:
+                if isinstance(r, dict):
+                    for k in r.keys():
+                        if k not in row_keys:
+                            row_keys.append(k)
+            headers = row_keys or (["Name"] + props if "Name" not in props else props) or ["Name", "Status", "Priority"]
+
+            csv_buf = io.StringIO()
+            writer = csv.writer(csv_buf)
+            writer.writerow(headers)
+            for r in sample_rows:
+                if isinstance(r, dict):
+                    writer.writerow([r.get(h, "") for h in headers])
+            if not sample_rows:
+                writer.writerow([f"Sample {db_name} item"] + [""] * (len(headers) - 1))
+            zf.writestr(f"databases/{idx:02d}_{db_slug}.csv", csv_buf.getvalue())
+
+    buf.seek(0)
+    return send_file(
+        buf,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=f"{slug}-notion-import.zip",
+    )

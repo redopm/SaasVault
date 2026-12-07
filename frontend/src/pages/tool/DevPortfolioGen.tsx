@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Code, Sparkles, Loader2, Copy, Download, Eye, Code2, Monitor, Smartphone, Play } from 'lucide-react';
+import { ArrowLeft, Code, Sparkles, Loader2, Copy, Download, Eye, Code2, Monitor, Smartphone, Play, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
@@ -19,11 +19,15 @@ const SAMPLE_PORTFOLIO = {
       name: 'PulsePay Ledger',
       description: 'Idempotent double-entry payment engine processing 40K+ daily transactions.',
       impact: '99.99% uptime · 18ms p95 latency',
+      tech: ['Python', 'PostgreSQL', 'Redis'],
+      url: 'https://github.com/aaravsharma/pulsepay-ledger',
     },
     {
       name: 'EdgeTrace APM',
       description: 'Open-source distributed tracing collector with ClickHouse storage.',
       impact: '1.8K GitHub Stars',
+      tech: ['TypeScript', 'ClickHouse', 'Docker'],
+      url: 'https://github.com/aaravsharma/edgetrace-apm',
     },
   ],
   experience: [
@@ -39,6 +43,8 @@ const SAMPLE_PORTFOLIO = {
 
 const SAMPLE_HTML = `<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Aarav Sharma — Portfolio</title><script src="https://cdn.tailwindcss.com"></script></head><body style="background:#020617;color:#f8fafc" class="min-h-screen font-sans antialiased px-6 py-14"><main class="max-w-4xl mx-auto space-y-12"><header class="space-y-4"><p class="text-xs font-bold uppercase tracking-widest text-teal-400">Staff Full-Stack Engineer</p><h1 class="text-5xl font-black tracking-tight">Aarav Sharma</h1><p class="text-xl text-slate-400">Staff Full-Stack Engineer building resilient AI &amp; Fintech systems.</p><p class="text-base text-slate-400 max-w-2xl">8+ years architecting distributed APIs, low-latency payment pipelines, and developer tools scaling to 2M+ monthly users.</p><div class="flex flex-wrap gap-2 pt-2"><span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-white/10 text-teal-300">TypeScript</span><span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-white/10 text-teal-300">React</span><span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-white/10 text-teal-300">Python</span><span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-white/10 text-teal-300">PostgreSQL</span><span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-white/10 text-teal-300">AWS</span></div></header><section class="space-y-4"><h2 class="text-2xl font-bold">Featured Projects</h2><div class="grid md:grid-cols-2 gap-5"><div class="p-6 rounded-2xl bg-slate-900 border border-white/10"><h3 class="text-lg font-bold mb-2">PulsePay Ledger</h3><p class="text-sm text-slate-400 mb-3">Idempotent double-entry payment engine processing 40K+ daily transactions.</p><div class="text-xs font-semibold text-teal-400">99.99% uptime · 18ms p95 latency</div></div><div class="p-6 rounded-2xl bg-slate-900 border border-white/10"><h3 class="text-lg font-bold mb-2">EdgeTrace APM</h3><p class="text-sm text-slate-400 mb-3">Open-source distributed tracing collector with ClickHouse storage.</p><div class="text-xs font-semibold text-teal-400">1.8K GitHub Stars</div></div></div></section></main></body></html>`;
 
+const SAMPLE_RESUME_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Aarav Sharma — ATS Resume</title><style>body{font-family:Arial,sans-serif;max-width:760px;margin:28px auto;color:#0f172a;line-height:1.45}h1{font-size:24px;margin:0}h2{font-size:12px;text-transform:uppercase;border-bottom:1.5px solid #0f172a;padding-bottom:3px;margin:16px 0 8px}</style></head><body><h1>Aarav Sharma</h1><div><strong>Staff Full-Stack Engineer</strong> · aarav@example.dev · github.com/aaravsharma</div><h2>Summary</h2><p>8+ years architecting distributed APIs, low-latency payment pipelines, and developer tools scaling to 2M+ monthly users.</p><h2>Technical Skills</h2><p>TypeScript, React, Python, FastAPI, PostgreSQL, Redis, Docker, AWS</p><h2>Experience</h2><p><strong>Staff Software Engineer — FinStack Global</strong> (2023 – Present): Led core checkout architecture and reduced cloud compute spend by 38%.</p><h2>Selected Projects</h2><p><strong>PulsePay Ledger</strong> (99.99% uptime): Idempotent double-entry payment engine processing 40K+ daily transactions.</p><p><strong>EdgeTrace APM</strong> (1.8K Stars): Open-source distributed tracing collector with ClickHouse storage.</p></body></html>`;
+
 export default function DevPortfolioGen() {
   const { user, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -52,6 +58,7 @@ export default function DevPortfolioGen() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [portfolio, setPortfolio] = useState<any>(null);
   const [htmlCode, setHtmlCode] = useState<string>('');
+  const [resumeHtml, setResumeHtml] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'iframe' | 'cards' | 'html'>('iframe');
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -61,8 +68,9 @@ export default function DevPortfolioGen() {
     setBio('8+ years building distributed fintech & AI developer infrastructure.');
     setPortfolio(SAMPLE_PORTFOLIO);
     setHtmlCode(SAMPLE_HTML);
+    setResumeHtml(SAMPLE_RESUME_HTML);
     setActiveTab('iframe');
-    toast.success('Loaded sample live website preview (0 Credits used)!');
+    toast.success('Loaded sample live website & ATS resume (0 Credits used)!');
   };
 
   const handleGenerate = async () => {
@@ -104,6 +112,7 @@ export default function DevPortfolioGen() {
 
       setPortfolio(data.portfolio);
       setHtmlCode(data.html_code || '');
+      setResumeHtml(data.resume_html || '');
       setActiveTab('iframe');
       toast.success(
         data.credits_deducted > 0
@@ -136,6 +145,20 @@ export default function DevPortfolioGen() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast.success('Downloaded index.html — drag & drop onto Netlify Drop to publish in 10 seconds!');
+  };
+
+  const printAtsResume = () => {
+    if (!resumeHtml) return;
+    const w = window.open('', '_blank');
+    if (!w) {
+      toast.error('Please allow popups to export ATS Resume PDF.');
+      return;
+    }
+    w.document.open();
+    w.document.write(resumeHtml);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
   };
 
   return (
@@ -311,6 +334,13 @@ export default function DevPortfolioGen() {
                     className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold text-slate-200 disabled:opacity-40 flex items-center gap-1.5"
                   >
                     <Copy size={14} /> Copy
+                  </button>
+                  <button
+                    onClick={printAtsResume}
+                    disabled={!resumeHtml}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-bold text-white disabled:opacity-40 flex items-center gap-1.5"
+                  >
+                    <Printer size={14} /> Save ATS Resume PDF
                   </button>
                   <button
                     onClick={downloadHtml}

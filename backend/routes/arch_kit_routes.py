@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, g
@@ -247,3 +248,92 @@ def delete_history_item(job_id):
     except Exception as e:
         print(f"[ERROR] Arch Kit delete failed: {e}")
         return jsonify({"success": False, "error": "Failed to delete diagram."}), 500
+
+
+@arch_kit_bp.route("/fix-syntax", methods=["POST"])
+@require_auth
+@limiter.limit("20 per hour")
+def fix_mermaid_syntax():
+    """Auto-repair invalid Mermaid.js syntax for 0 credits."""
+    data = request.get_json(silent=True) or {}
+    mermaid_code = (data.get("mermaid_code") or "").strip()
+    error_message = (data.get("error_message") or "Parse error")[:300]
+    diagram_type = (data.get("diagram_type") or "architecture").strip()[:40]
+
+    if not mermaid_code:
+        return jsonify({"success": False, "error": "Missing mermaid_code."}), 400
+
+    prompt = (
+        f"Fix the following Mermaid.js ({diagram_type}) code so it parses cleanly in Mermaid v10+.\n"
+        f"Observed error: {error_message}\n"
+        "Quote labels containing spaces or parentheses. Return ONLY raw valid Mermaid code with NO markdown fences.\n\n"
+        f"{mermaid_code[:4000]}"
+    )
+    try:
+        fixed = strip_code_fences(generate_text(contents=prompt, temperature=0.1))
+        if not fixed:
+            raise ValueError("Empty repaired syntax")
+        return jsonify({"success": True, "mermaid_code": fixed})
+    except Exception as e:
+        print(f"[ERROR] fix_mermaid_syntax failed: {e}")
+        return jsonify({"success": False, "error": "Could not auto-repair Mermaid syntax."}), 500
+
+
+@arch_kit_bp.route("/spec-pack", methods=["POST"])
+@require_auth
+@limiter.limit("10 per hour")
+def generate_spec_pack():
+    """Generate PostgreSQL schema, REST API endpoints & cloud cost breakdown (10 Credits)."""
+    uid = g.user_id
+    user_email = g.get("user_email", "").lower()
+    data = request.get_json(silent=True) or {}
+
+    description = (data.get("description") or "").strip()
+    diagram_type = (data.get("diagram_type") or "architecture").strip()[:40]
+    mermaid_code = (data.get("mermaid_code") or "").strip()[:3000]
+
+    if len(description) < 5:
+        return jsonify({"success": False, "error": "System description is required (min 5 chars)."}), 400
+
+    db = _get_db()
+    if not db:
+        return jsonify({"success": False, "error": "Database not connected."}), 500
+
+    cost = 10
+    ok, is_admin = deduct_credits_tx(db, uid, user_email, cost)
+    if not ok:
+        return jsonify({"success": False, "error": "Insufficient Vault Credits (Requires 10)."}), 402
+
+    prompt = f"""
+Based on this system architecture ({diagram_type}):
+Description: {description[:2000]}
+Mermaid Diagram:
+{mermaid_code}
+
+Return ONLY valid JSON with a production backend specification:
+{{
+  "sql_schema": "-- PostgreSQL DDL CREATE TABLE statements with primary/foreign keys & indexes",
+  "api_endpoints": [
+    {{"method": "POST", "path": "/api/v1/resource", "auth": "Bearer JWT", "purpose": "Concise description"}}
+  ],
+  "cloud_cost_estimate": [
+    {{"component": "Compute / API", "tier": "e.g. 2x Cloud Run / VPS", "monthly_usd": "$12–$25"}}
+  ],
+  "scaling_notes": ["Actionable bottleneck mitigation 1", "Bottleneck mitigation 2", "Bottleneck mitigation 3"]
+}}
+"""
+    try:
+        raw = generate_text(contents=prompt, temperature=0.25, response_mime_type="application/json")
+        spec_pack = json.loads(strip_code_fences(raw))
+        return jsonify({
+            "success": True,
+            "spec_pack": spec_pack,
+            "credits_deducted": 0 if is_admin else cost,
+        })
+    except Exception as e:
+        print(f"[ERROR] spec_pack failed for {uid}: {e}")
+        try:
+            refund_credits_tx(db, uid, user_email, cost)
+        except Exception:
+            pass
+        return jsonify({"success": False, "error": "Failed to generate spec pack. Credits refunded."}), 500

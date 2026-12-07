@@ -18,8 +18,11 @@ import {
   Cloud,
   FolderOpen,
   X,
+  Share2,
+  ShieldAlert,
 } from 'lucide-react';
 import OceanWave from '../components/ui/OceanWave';
+import SEOHead from '../components/seo/SEOHead';
 import { useAuth } from '../context/useAuth';
 import AuthModal from '../components/auth/AuthModal';
 import ThemeModal from '../components/ui/ThemeModal';
@@ -27,7 +30,6 @@ import FontModal from '../components/ui/FontModal';
 import TemplateGalleryModal from '../components/ui/TemplateGalleryModal';
 import type { Template } from '../templates';
 import EditorToolbar from '../components/ui/EditorToolbar';
-import { Helmet } from 'react-helmet-async';
 import { THEMES } from '../themes';
 import { API_URL } from '../utils/api';
 import toast from 'react-hot-toast';
@@ -58,6 +60,10 @@ export default function Generator() {
   const [myDecksOpen, setMyDecksOpen] = useState(false);
   const [cloudDecks, setCloudDecks] = useState<CloudDeckSummary[]>([]);
   const [currentDeckId, setCurrentDeckId] = useState<string | null>(null);
+  const [isCritiquing, setIsCritiquing] = useState(false);
+  const [critiqueOpen, setCritiqueOpen] = useState(false);
+  const [critiqueResult, setCritiqueResult] = useState<any>(null);
+  const [isSharing, setIsSharing] = useState(false);
 
   const [viewMode, setViewMode] = useState<'input' | 'editor'>('input');
   const [deckData, setDeckData] = useState<any>(null);
@@ -419,6 +425,71 @@ export default function Generator() {
     }
   };
 
+  const handleShareDeck = async () => {
+    if (!deckData?.slides?.length) return;
+    if (!user) {
+      setPendingAction('save');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsSharing(true);
+    try {
+      const token = await user.getIdToken();
+      let targetId = currentDeckId;
+      if (!targetId) {
+        const saveRes = await fetch(`${API_URL}/api/pitchking/decks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ theme: selectedTheme, font: selectedFont, deck_data: deckData }),
+        });
+        const saveData = await saveRes.json();
+        if (!saveData.success) throw new Error(saveData.error || 'Could not save deck before sharing');
+        targetId = saveData.deck_id;
+        setCurrentDeckId(targetId);
+      }
+      const shareRes = await fetch(`${API_URL}/api/pitchking/decks/${targetId}/share`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const shareData = await shareRes.json();
+      if (!shareRes.ok || !shareData.success) throw new Error(shareData.error || 'Share failed');
+      const liveUrl = `${window.location.origin}/deck/${shareData.share_id}`;
+      navigator.clipboard?.writeText(liveUrl);
+      toast.success('Investor viewer link copied to clipboard!');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to create shareable deck link.');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
+  const handleCritiqueDeck = async () => {
+    if (!deckData?.slides?.length) return;
+    if (!user) {
+      setPendingAction('generate');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsCritiquing(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_URL}/api/pitchking/critique`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ deck_data: deckData }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Critique failed');
+      setCritiqueResult(data.critique);
+      setCritiqueOpen(true);
+      await refreshProfile();
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to analyze pitch deck.');
+    } finally {
+      setIsCritiquing(false);
+    }
+  };
+
   const handleUnlockPPTX = async () => {
     if (!user) {
       setPendingAction('pptx');
@@ -613,10 +684,12 @@ export default function Generator() {
 
   return (
     <div className="flex h-screen bg-slate-50 ocean-aurora-bg relative overflow-hidden">
-      <Helmet>
-        <title>App | PitchKing</title>
-        <meta name="robots" content="noindex" />
-      </Helmet>
+      <SEOHead
+        title="App | PitchKing"
+        description="Interactive AI Pitch Deck Editor by PitchKing & Ikkish SaaS Vault."
+        path="/generator"
+        noindex
+      />
 
       {viewMode === 'input' ? (
         <>
@@ -923,6 +996,26 @@ export default function Generator() {
               )}
 
               <button
+                onClick={handleCritiqueDeck}
+                disabled={isCritiquing}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 transition-all disabled:opacity-50"
+                title="AI VC Roast & Scorecard (10 Credits)"
+              >
+                {isCritiquing ? <Loader2 size={14} className="animate-spin" /> : <ShieldAlert size={14} />}
+                <span>VC Critique</span>
+              </button>
+
+              <button
+                onClick={handleShareDeck}
+                disabled={isSharing}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/30 transition-all disabled:opacity-50"
+                title="Copy public investor viewer URL"
+              >
+                {isSharing ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}
+                <span>Share Link</span>
+              </button>
+
+              <button
                 onClick={handleSaveToCloud}
                 disabled={isSavingCloud}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 transition-all disabled:opacity-50"
@@ -1068,6 +1161,50 @@ export default function Generator() {
             <span className="text-[120px] sm:text-[180px] font-black text-black transform -rotate-12 whitespace-nowrap select-none tracking-widest">
               PREVIEW MODE
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* VC Critique Scorecard Modal */}
+      {critiqueOpen && critiqueResult && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-6 text-white shadow-2xl max-h-[85vh] overflow-y-auto space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-rose-400">Sequoia / YC Partner Roast</span>
+                <h3 className="text-2xl font-black mt-1">Readiness Score: {critiqueResult.score}/100</h3>
+              </div>
+              <button onClick={() => setCritiqueOpen(false)} className="p-1.5 text-slate-400 hover:text-white rounded-full">
+                <X size={20} />
+              </button>
+            </div>
+            <p className="text-sm text-slate-200 bg-white/5 p-4 rounded-xl border border-white/10">{critiqueResult.verdict}</p>
+            <div className="grid sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1.5">
+                <p className="font-bold text-emerald-400 uppercase">Strengths</p>
+                {(critiqueResult.strengths || []).map((s: string, i: number) => (
+                  <p key={i} className="text-slate-200">• {s}</p>
+                ))}
+              </div>
+              <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-1.5">
+                <p className="font-bold text-rose-400 uppercase">Investor Red Flags</p>
+                {(critiqueResult.red_flags || []).map((f: string, i: number) => (
+                  <p key={i} className="text-slate-200">• {f}</p>
+                ))}
+              </div>
+            </div>
+            {(critiqueResult.slide_fixes || []).length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold uppercase text-amber-400">Recommended Slide Rewrites</p>
+                {critiqueResult.slide_fixes.map((fix: any, idx: number) => (
+                  <div key={idx} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
+                    <p className="font-bold text-white">{fix.slide_title}</p>
+                    <p className="text-rose-300">Issue: {fix.issue}</p>
+                    <p className="text-teal-300">Fix: {fix.suggested_rewrite}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

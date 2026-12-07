@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, Sparkles, Loader2, Copy, Download, CheckSquare, Printer, Play } from 'lucide-react';
+import { ArrowLeft, FileText, Sparkles, Loader2, Copy, Download, CheckSquare, Printer, Play, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
@@ -36,6 +36,22 @@ const SAMPLE_WP = {
   ],
 };
 
+const ACCENT_COLORS = [
+  { name: 'Teal', hex: '#0d9488' },
+  { name: 'Royal Blue', hex: '#2563eb' },
+  { name: 'Violet', hex: '#7c3aed' },
+  { name: 'Rose', hex: '#e11d48' },
+  { name: 'Amber', hex: '#d97706' },
+];
+
+const SAMPLE_CAROUSEL = [
+  { slide: 1, headline: 'Most SaaS Churn Happens Before Day 21', body: 'Customers rarely cancel in month 6—they quietly stop logging in during week 2.' },
+  { slide: 2, headline: '3.1x Retention Predictor: Time-to-First-Value', body: 'Accounts reaching one concrete win inside 72 hours retain at 3x higher annual rates.' },
+  { slide: 3, headline: '3 Telemetry Signals Your RevOps Team Needs', body: 'Track weekly active seats vs licensed seats, API errors, and champion job changes.' },
+  { slide: 4, headline: 'Before vs After Automated Onboarding Signals', body: 'Replace generic drip emails with behavior-triggered executive playbooks.' },
+  { slide: 5, headline: 'Get the Full 6-Chapter Churn Playbook', body: 'Comment "PLAYBOOK" or book a 15-min demo to access the full guide.' },
+];
+
 export default function LeadMagnetGen() {
   const { user, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -45,11 +61,14 @@ export default function LeadMagnetGen() {
   const [topic, setTopic] = useState('');
   const [cta, setCta] = useState('Book a 15-min Strategy Demo');
   const [tone, setTone] = useState('Executive & Data-Driven');
+  const [accentColor, setAccentColor] = useState('#0d9488');
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [whitepaper, setWhitepaper] = useState<any>(null);
   const [markdown, setMarkdown] = useState('');
   const [htmlCode, setHtmlCode] = useState('');
+  const [carousel, setCarousel] = useState<Array<{ slide: number; headline: string; body: string }>>([]);
+  const [outputTab, setOutputTab] = useState<'whitepaper' | 'carousel'>('whitepaper');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const handleLoadSample = () => {
@@ -57,8 +76,12 @@ export default function LeadMagnetGen() {
     setTopic('How B2B SaaS teams reduce churn by 35% using predictive onboarding health scores');
     setWhitepaper(SAMPLE_WP);
     setMarkdown(`# ${SAMPLE_WP.title}\n\n*${SAMPLE_WP.subtitle}*\n\n## Executive Summary\n${SAMPLE_WP.executive_summary}`);
-    setHtmlCode(`<!doctype html><html><body style="font-family:Inter,Arial,sans-serif;max-width:800px;margin:40px auto;padding:0 24px;color:#0f172a;"><h1>${SAMPLE_WP.title}</h1><p>${SAMPLE_WP.subtitle}</p><h2>Executive Summary</h2><p>${SAMPLE_WP.executive_summary}</p></body></html>`);
-    toast.success('Loaded sample B2B whitepaper (0 Credits used)!');
+    setHtmlCode(
+      `<!doctype html><html><body style="font-family:Inter,Arial,sans-serif;max-width:800px;margin:28px auto;padding:0 24px;color:#0f172a;"><div style="background:#0f172a;color:#fff;padding:36px;border-radius:16px;border-top:6px solid ${accentColor};margin-bottom:24px;"><h1 style="margin:0 0 8px 0;">${SAMPLE_WP.title}</h1><p style="color:#cbd5e1;margin:0;">${SAMPLE_WP.subtitle}</p></div><h2>Executive Summary</h2><p>${SAMPLE_WP.executive_summary}</p></body></html>`
+    );
+    setCarousel(SAMPLE_CAROUSEL);
+    setOutputTab('whitepaper');
+    toast.success('Loaded sample whitepaper + 5-slide LinkedIn carousel (0 Credits used)!');
   };
 
   const handleGenerate = async () => {
@@ -86,6 +109,7 @@ export default function LeadMagnetGen() {
           topic,
           cta,
           tone,
+          accent_color: accentColor,
         }),
       });
       const data = await res.json();
@@ -101,6 +125,8 @@ export default function LeadMagnetGen() {
       setWhitepaper(data.whitepaper);
       setMarkdown(data.markdown || '');
       setHtmlCode(data.html_code || '');
+      setCarousel(data.linkedin_carousel || []);
+      setOutputTab('whitepaper');
       toast.success(
         data.credits_deducted > 0
           ? `Whitepaper generated! Deducted ${data.credits_deducted} Credits.`
@@ -239,8 +265,26 @@ export default function LeadMagnetGen() {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Brand Cover Color</label>
+                <div className="flex items-center gap-2.5">
+                  {ACCENT_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setAccentColor(c.hex)}
+                      title={c.name}
+                      style={{ backgroundColor: c.hex }}
+                      className={`w-7 h-7 rounded-full transition-transform ${
+                        accentColor === c.hex ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
               <div className="flex justify-between text-xs text-slate-400">
-                <span>6 Chapters + Checklist</span>
+                <span>6 Chapters + LinkedIn Carousel</span>
                 <span className="text-cyan-400 font-bold">20 Credits</span>
               </div>
 
@@ -256,7 +300,25 @@ export default function LeadMagnetGen() {
 
             <div className="lg:col-span-2 bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden flex flex-col min-h-[600px]">
               <div className="bg-slate-800/80 border-b border-slate-700 px-5 py-3.5 flex flex-wrap justify-between items-center gap-2">
-                <h3 className="font-medium text-slate-200">Whitepaper Preview</h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setOutputTab('whitepaper')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                      outputTab === 'whitepaper' ? 'bg-cyan-500 text-white' : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    Whitepaper
+                  </button>
+                  <button
+                    onClick={() => setOutputTab('carousel')}
+                    disabled={carousel.length === 0}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 ${
+                      outputTab === 'carousel' ? 'bg-cyan-500 text-white' : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <Share2 size={13} /> LinkedIn Carousel ({carousel.length})
+                  </button>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={copyMarkdown}
@@ -303,7 +365,36 @@ export default function LeadMagnetGen() {
                   </div>
                 )}
 
-                {whitepaper && !isGenerating && (
+                {whitepaper && !isGenerating && outputTab === 'carousel' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-bold text-white">5-Slide LinkedIn Promo Carousel</h3>
+                      <button
+                        onClick={() => {
+                          const txt = carousel.map((s) => `Slide ${s.slide}: ${s.headline}\n${s.body}`).join('\n\n');
+                          navigator.clipboard.writeText(txt);
+                          toast.success('Copied all 5 LinkedIn carousel slides!');
+                        }}
+                        className="px-3 py-1.5 bg-cyan-500 hover:bg-cyan-600 rounded-lg text-xs font-bold text-white flex items-center gap-1.5"
+                      >
+                        <Copy size={13} /> Copy All Slides
+                      </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {carousel.map((s) => (
+                        <div key={s.slide} className="p-5 bg-slate-900 border border-slate-700 rounded-2xl space-y-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-cyan-400">
+                            Slide {s.slide} / {carousel.length}
+                          </span>
+                          <h4 className="text-base font-extrabold text-white">{s.headline}</h4>
+                          <p className="text-xs text-slate-300 leading-relaxed">{s.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {whitepaper && !isGenerating && outputTab === 'whitepaper' && (
                   <div className="space-y-6">
                     <div>
                       <h2 className="text-3xl font-black text-white">{whitepaper.title}</h2>

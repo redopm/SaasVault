@@ -27,6 +27,7 @@ const LeadMagnetGen = lazy(() => import('./pages/tool/LeadMagnetGen'));
 const NotionWorkspaceGen = lazy(() => import('./pages/tool/NotionWorkspaceGen'));
 const ProductHuntLaunch = lazy(() => import('./pages/ProductHuntLaunch'));
 const PurchaseSuccess = lazy(() => import('./pages/PurchaseSuccess'));
+const SharedDeckView = lazy(() => import('./pages/SharedDeckView'));
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -283,6 +284,7 @@ function TrackedRoutes() {
             <Route path="/tool/notion-workspace" element={<NotionWorkspaceGen />} />
             <Route path="/ph" element={<ProductHuntLaunch />} />
             <Route path="/purchase-success" element={<PurchaseSuccess />} />
+            <Route path="/deck/:shareId" element={<SharedDeckView />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
