@@ -45,7 +45,47 @@ COUPONS = {
     "IKKISH20": {"type": "percent", "value": 20, "applicable_plans": ["quarterly", "halfyearly", "yearly"]},
     "IKKISH30": {"type": "flat", "value": 20, "applicable_plans": ["yearly"]},
     "VAULT20": {"type": "percent", "value": 20, "applicable_plans": []},
+    "LAUNCH20": {"type": "percent", "value": 20, "applicable_plans": []},
 }
+
+
+@payment_bp.route("/api/payment/validate-coupon", methods=["POST"])
+def validate_coupon():
+    """Public helper so checkout UI can preview valid coupon discounts before Razorpay order creation."""
+    data = request.get_json(silent=True) or {}
+    code = (data.get("coupon_code") or "").strip().upper()
+    order_type = data.get("type", "credits")
+    plan = data.get("plan")
+    try:
+        amount = int(data.get("amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Invalid amount"}), 400
+
+    if not code or code not in COUPONS:
+        return jsonify({"success": False, "error": "Invalid coupon code"}), 400
+    if amount <= 0:
+        return jsonify({"success": False, "error": "Invalid order amount"}), 400
+
+    coupon = COUPONS[code]
+    applicable_plans = coupon.get("applicable_plans", [])
+    if applicable_plans and (order_type != "subscription" or plan not in applicable_plans):
+        return jsonify({"success": False, "error": f"Coupon {code} is not valid for this plan"}), 400
+
+    if coupon.get("type") == "percent":
+        discount = round((amount * coupon.get("value", 0)) / 100)
+        label = f"{coupon.get('value', 0)}% OFF"
+    else:
+        discount = int(coupon.get("value", 0))
+        label = f"₹{discount} OFF"
+
+    final_amount = max(0, amount - discount)
+    return jsonify({
+        "success": True,
+        "coupon_code": code,
+        "discount_amount": discount,
+        "final_amount": final_amount,
+        "label": label,
+    })
 
 
 def _apply_order_fulfillment_tx(db, order_id, payment_id, uid, pending_data):
@@ -358,6 +398,18 @@ def verify_payment():
         )
         if already_processed:
             print(f"[INFO] Order {razorpay_order_id} was already processed. Ignoring replay.")
+        else:
+            from utils.email_sender import send_purchase_receipt_async
+            recipient = pending_data.get("user_email") or g.get("user_email", "")
+            tier_label = (pending_data.get("plan_tier") or pending_data.get("type") or "Vault Plan").title()
+            send_purchase_receipt_async(
+                to_email=recipient,
+                item_name=f"SaaS Vault — {tier_label}",
+                amount_inr=round((pending_data.get("amount", 0) or 0) / 100, 2),
+                payment_id=razorpay_payment_id,
+                credits_awarded=int(pending_data.get("expected_credits", 0) or 0),
+                is_market_product=pending_data.get("type") in ("cart", "product"),
+            )
 
         return jsonify({"success": True, "payment_id": razorpay_payment_id})
 
@@ -394,7 +446,19 @@ def verify_free_order():
         if pending_data.get("amount") != 0:
             return jsonify({"success": False, "error": "This order requires payment"}), 400
 
-        _apply_order_fulfillment_tx(db, order_id, order_id, uid, pending_data)
+        already = _apply_order_fulfillment_tx(db, order_id, order_id, uid, pending_data)
+        if not already:
+            from utils.email_sender import send_purchase_receipt_async
+            recipient = pending_data.get("user_email") or g.get("user_email", "")
+            tier_label = (pending_data.get("plan_tier") or pending_data.get("type") or "Vault Plan").title()
+            send_purchase_receipt_async(
+                to_email=recipient,
+                item_name=f"SaaS Vault — {tier_label}",
+                amount_inr=0,
+                payment_id=order_id,
+                credits_awarded=int(pending_data.get("expected_credits", 0) or 0),
+                is_market_product=pending_data.get("type") in ("cart", "product"),
+            )
         return jsonify({"success": True, "payment_id": order_id})
 
     except Exception as e:

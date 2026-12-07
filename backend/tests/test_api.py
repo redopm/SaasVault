@@ -503,3 +503,97 @@ def test_three_new_ai_tools(client, fake_db):
     assert r3.status_code == 200
     assert "Acme OS" in r3.get_json()["combined_markdown"]
     assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 50
+
+
+def test_prompt_vault_preview_public(client):
+    r = client.get("/api/prompt-vault/preview")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["success"] is True
+    assert data["total_count"] >= 100
+    assert len(data["free_prompts"]) == 6
+    for p in data["free_prompts"]:
+        assert p.get("promptText")
+    assert len(data["locked_previews"]) > 0
+    for locked in data["locked_previews"]:
+        assert "promptText" not in locked
+
+
+def test_validate_coupon_endpoint(client):
+    ok = client.post(
+        "/api/payment/validate-coupon",
+        json={"coupon_code": "LAUNCH20", "amount": 999, "type": "credits"},
+    )
+    assert ok.status_code == 200
+    ok_data = ok.get_json()
+    assert ok_data["success"] is True
+    assert ok_data["coupon_code"] == "LAUNCH20"
+    assert ok_data["discount_amount"] > 0
+    assert ok_data["final_amount"] < 999
+
+    bad = client.post(
+        "/api/payment/validate-coupon",
+        json={"coupon_code": "DOESNOTEXIST", "amount": 999, "type": "credits"},
+    )
+    assert bad.status_code == 400
+    assert bad.get_json()["success"] is False
+
+
+def test_market_products_enriched_metadata(client):
+    r = client.get("/api/saas-market/products")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["success"] is True
+    products = data["products"]
+    assert len(products) == 12
+    live_products = [p for p in products.values() if not p.get("isComingSoon")]
+    assert len(live_products) == 11
+    for prod in live_products:
+        assert prod.get("preview_image", "").startswith("/previews/")
+        assert prod.get("file_size_label")
+        assert isinstance(prod.get("tech_stack"), list) and len(prod["tech_stack"]) > 0
+        assert isinstance(prod.get("zip_contents"), list) and len(prod["zip_contents"]) > 0
+
+
+def test_email_sender_mocked_smtp(monkeypatch):
+    from utils import email_sender
+
+    monkeypatch.setenv("SMTP_EMAIL", "test-sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "test-app-password")
+
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=15):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            return None
+
+        def login(self, user, pwd):
+            assert user == "test-sender@example.com"
+            assert pwd == "test-app-password"
+
+        def sendmail(self, from_addr, to_addrs, raw_msg):
+            sent_messages.append((from_addr, to_addrs, raw_msg))
+
+    with patch("smtplib.SMTP", FakeSMTP):
+        ok = email_sender.send_purchase_receipt(
+            to_email="buyer@example.com",
+            item_name="Growth Plan (500 Vault Credits)",
+            amount_inr=999,
+            payment_id="pay_test_123",
+            credits_awarded=500,
+            is_market_product=False,
+        )
+    assert ok is True
+    assert len(sent_messages) == 1
+    assert sent_messages[0][1] == ["buyer@example.com"]
+    assert "Growth" in sent_messages[0][2]

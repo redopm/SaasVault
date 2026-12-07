@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { ArrowLeft, Sparkles, Layers, TrendingUp, Cpu, CreditCard, ArrowRight } from 'lucide-react';
 import VaultNavbar from '../../../components/vault/VaultNavbar';
+import SEOHead from '../../../components/seo/SEOHead';
 import { TEMPLATES } from '../../../templates';
 
 const TEARDOWNS = [
@@ -81,13 +81,12 @@ export default function SaaSVault() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white font-sans">
-      <Helmet>
-        <title>SaaS Pitch Deck Teardowns | SaaS Vault</title>
-        <meta
-          name="description"
-          content="Curated, investor-tested library of SaaS pitch deck teardowns you can clone directly into PitchKing."
-        />
-      </Helmet>
+      <SEOHead
+        title="SaaS Pitch Deck Teardowns | Investor-Tested Startup Deck Blueprints"
+        description="Explore VC-tested SaaS, D2C, AI & FinTech pitch deck teardowns and clone them directly into PitchKing Editor."
+        path="/tool/saas-vault"
+        keywords="SaaS Pitch Deck Examples, YC Pitch Deck Teardown, Seed Pitch Deck Template, Investor Deck Blueprint"
+      />
       <VaultNavbar />
 
       <div className="max-w-6xl mx-auto px-6 pt-28 pb-20">

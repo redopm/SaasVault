@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Helmet } from 'react-helmet-async';
 import {
   Sparkles,
   Download,
@@ -14,6 +13,7 @@ import {
   History,
   ImageDown,
   Trash2,
+  Play,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import mermaid from 'mermaid';
@@ -21,6 +21,7 @@ import elkLayouts from '@mermaid-js/layout-elk';
 import toast from 'react-hot-toast';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
+import SEOHead from '../../components/seo/SEOHead';
 import { useAuth } from '../../context/useAuth';
 import { API_URL } from '../../utils/api';
 
@@ -34,6 +35,28 @@ interface HistoryItem {
   refunded: boolean;
   created_at: string | null;
 }
+
+const SAMPLE_DESCRIPTION =
+  'A global SaaS platform with Next.js web app behind Cloudflare CDN, routed through an API Gateway to Auth, Billing, and AI Worker microservices, backed by Firestore, Redis cache, and Stripe/Razorpay webhooks.';
+
+const SAMPLE_MERMAID = `flowchart TD
+  subgraph Edge ["Edge & Client Layer"]
+    User[fa:fa-user Global User] --> CDN[fa:fa-cloud Cloudflare CDN]
+  end
+  subgraph App ["Application & API Tier"]
+    CDN --> Web[fa:fa-desktop React / Vite App]
+    Web --> GW[fa:fa-shield-alt API Gateway]
+    GW --> AuthSvc[fa:fa-lock Auth Service]
+    GW --> CoreAPI[fa:fa-server Flask Core API]
+    GW --> AIWorker[fa:fa-cube Gemini AI Worker]
+  end
+  subgraph Data ["Persistence & Cache"]
+    CoreAPI --> Cache[fa:fa-layer-group Redis Cache]
+    CoreAPI --> DB[(fa:fa-database Firestore DB)]
+    AIWorker --> DB
+    CoreAPI --> Pay[fa:fa-envelope Razorpay Webhooks]
+  end
+  classDef default fill:#1e293b,stroke:#334155,stroke-width:2px,color:#f8fafc;`;
 
 mermaid.registerLayoutLoaders(elkLayouts);
 
@@ -88,9 +111,7 @@ export default function TechArchKit() {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      if (data.success) {
-        setHistory(data.history || []);
-      }
+      if (data.success) setHistory(data.history || []);
     } catch {
       // Non-fatal
     }
@@ -159,6 +180,15 @@ export default function TechArchKit() {
       cancelled = true;
     };
   }, [mermaidCode, currentJobId, showCodeEditor, handleRefund]);
+
+  const handleLoadSample = () => {
+    setCurrentJobId(null);
+    setDiagramType('architecture');
+    setDescription(SAMPLE_DESCRIPTION);
+    setMermaidCode(SAMPLE_MERMAID);
+    setZoom(1);
+    toast.success('Loaded sample cloud architecture diagram (0 Credits used)!');
+  };
 
   const handleGenerate = async () => {
     if (!description.trim() || description.length < 5) {
@@ -298,9 +328,20 @@ export default function TechArchKit() {
 
   return (
     <div className="min-h-screen bg-slate-900 font-sans text-slate-100 flex flex-col">
-      <Helmet>
-        <title>Technical Arch Kit | SaaS Vault</title>
-      </Helmet>
+      <SEOHead
+        title="Technical Arch Kit | AI System Architecture & Mermaid Diagram Generator"
+        description="Turn plain English into enterprise Mermaid.js architecture diagrams, sequence flows, and ER schemas with ELK layout, live code editing, and SVG/PNG export."
+        path="/tool/arch-kit"
+        keywords="System Architecture Diagram AI, Mermaid JS Generator, ELK Flowchart AI, Sequence Diagram Generator, ER Diagram AI"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'Technical Arch Kit',
+          applicationCategory: 'DeveloperApplication',
+          operatingSystem: 'Web',
+          url: 'https://tools.ikkish.in/tool/arch-kit',
+        }}
+      />
 
       <VaultNavbar />
 
@@ -317,20 +358,28 @@ export default function TechArchKit() {
                   Technical Arch Kit
                 </h1>
                 <p className="text-slate-400 mt-1">
-                  Generate Mermaid.js System Architecture, Sequence, and ER diagrams instantly using AI.
+                  Generate Mermaid.js System Architecture, Sequence, and ER diagrams with ELK layout &amp; SVG/PNG export.
                 </p>
               </div>
             </div>
 
-            {user && (
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => setShowHistory(!showHistory)}
-                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold text-slate-200 transition-colors"
+                onClick={handleLoadSample}
+                className="flex items-center gap-2 px-4 py-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 rounded-xl text-sm font-bold text-rose-300 transition-colors"
               >
-                <History size={16} />
-                History ({history.length})
+                <Play size={14} /> Try Sample Output
               </button>
-            )}
+              {user && (
+                <button
+                  onClick={() => setShowHistory(!showHistory)}
+                  className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold text-slate-200 transition-colors"
+                >
+                  <History size={16} />
+                  History ({history.length})
+                </button>
+              )}
+            </div>
           </div>
 
           {showHistory && history.length > 0 && (
@@ -344,7 +393,7 @@ export default function TechArchKit() {
                   >
                     <button
                       onClick={() => {
-                        setCurrentJobId(null); // avoid refunding historical loads
+                        setCurrentJobId(null);
                         setMermaidCode(item.mermaid_code);
                         setDescription(item.description);
                         setDiagramType(item.diagram_type || 'architecture');
@@ -369,7 +418,6 @@ export default function TechArchKit() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Input Section */}
             <div className="lg:col-span-1 space-y-4">
               <div className="bg-slate-800/50 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-sm">
                 <label className="block text-sm font-medium text-slate-300 mb-2">Diagram Type</label>
@@ -436,10 +484,8 @@ export default function TechArchKit() {
               </div>
             </div>
 
-            {/* Output Section */}
             <div className="lg:col-span-2">
               <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl overflow-hidden h-[620px] flex flex-col relative">
-                {/* Toolbar */}
                 <div className="bg-slate-800/80 border-b border-slate-700 p-4 flex flex-wrap justify-between items-center gap-2">
                   <h3 className="font-medium text-slate-200">Live Preview</h3>
                   <div className="flex flex-wrap items-center gap-2">
@@ -504,7 +550,6 @@ export default function TechArchKit() {
                   </div>
                 </div>
 
-                {/* Live Mermaid Code Editor Split */}
                 {showCodeEditor && mermaidCode !== null && (
                   <div className="border-b border-slate-700 bg-slate-950 p-3">
                     <textarea
@@ -516,12 +561,17 @@ export default function TechArchKit() {
                   </div>
                 )}
 
-                {/* Canvas */}
                 <div className="flex-grow p-6 overflow-auto bg-slate-900/50 relative">
                   {!mermaidCode && !isGenerating && !renderError && (
-                    <div className="absolute inset-0 text-slate-500 flex flex-col items-center justify-center text-center">
+                    <div className="absolute inset-0 text-slate-500 flex flex-col items-center justify-center text-center px-6">
                       <Sparkles size={48} className="mb-4 opacity-20" />
-                      <p>Your generated architecture diagram will appear here.</p>
+                      <p className="mb-4">Your generated architecture diagram will appear here.</p>
+                      <button
+                        onClick={handleLoadSample}
+                        className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold"
+                      >
+                        Load Sample Diagram (Free)
+                      </button>
                     </div>
                   )}
 

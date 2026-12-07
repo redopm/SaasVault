@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Info, Loader2, X, Send } from 'lucide-react';
+import { Check, Info, Loader2, X, Send, Tag, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { loginWithGoogle } from '../../firebase';
 import { useAuth } from '../../context/useAuth';
@@ -25,6 +25,13 @@ export default function PricingSection() {
   const [audience, setAudience] = useState<'individual' | 'team'>('individual');
   const [processingPlan, setProcessingPlan] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountRate: number;
+    label: string;
+  } | null>(null);
 
   // Contact Sales Modal State
   const [salesOpen, setSalesOpen] = useState(false);
@@ -56,10 +63,16 @@ export default function PricingSection() {
 
     try {
       const token = await currentUser.getIdToken();
-      const success = await processPayment(chargeAmount, token, totalCredits, {
-        name: currentUser.displayName,
-        email: currentUser.email,
-      });
+      const success = await processPayment(
+        chargeAmount,
+        token,
+        totalCredits,
+        {
+          name: currentUser.displayName,
+          email: currentUser.email,
+        },
+        appliedCoupon?.code
+      );
       if (success) {
         await refreshProfile();
         setPaymentSuccess(true);
@@ -250,6 +263,85 @@ export default function PricingSection() {
         <p className="text-slate-500 text-xs mt-4 font-medium uppercase tracking-widest">
           All prices are inclusive of 18% GST
         </p>
+
+        {/* Promo / Coupon Bar */}
+        <div className="mt-6 flex flex-col items-center gap-2.5">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+            <Tag size={15} className="text-teal-400 ml-1" />
+            <input
+              type="text"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              placeholder="Promo code (e.g. LAUNCH20)"
+              aria-label="Promo code"
+              disabled={Boolean(appliedCoupon) || couponLoading}
+              className="bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none w-48 px-1 font-mono uppercase"
+            />
+            {appliedCoupon ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedCoupon(null);
+                  setCouponInput('');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition-colors"
+              >
+                Remove
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={couponLoading || !couponInput.trim()}
+                onClick={async () => {
+                  const code = couponInput.trim().toUpperCase();
+                  if (!code) return;
+                  setCouponLoading(true);
+                  try {
+                    const res = await fetch(`${API_URL}/api/payment/validate-coupon`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ coupon_code: code, amount: 1000, type: 'credits' }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                      toast.error(data.error || 'Invalid coupon code');
+                    } else {
+                      const rate = Number(data.discount_amount || 0) / 1000;
+                      setAppliedCoupon({
+                        code: data.coupon_code || code,
+                        discountRate: rate,
+                        label: data.label || `${Math.round(rate * 100)}% Off`,
+                      });
+                      toast.success(`Coupon ${data.coupon_code || code} applied!`);
+                    }
+                  } catch {
+                    toast.error('Unable to validate coupon right now.');
+                  } finally {
+                    setCouponLoading(false);
+                  }
+                }}
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-blue-500 hover:brightness-110 disabled:opacity-50 text-xs font-bold text-white transition-all"
+              >
+                {couponLoading ? 'Applying...' : 'Apply'}
+              </button>
+            )}
+          </div>
+
+          {appliedCoupon ? (
+            <p className="text-xs font-semibold text-teal-300 flex items-center gap-1.5">
+              <Sparkles size={13} />
+              Applied <span className="font-mono">{appliedCoupon.code}</span> ({appliedCoupon.label}) — discount reflects at checkout
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCouponInput('LAUNCH20')}
+              className="text-xs text-slate-400 hover:text-teal-300 transition-colors"
+            >
+              Launch offer: click to use <span className="font-mono font-bold text-teal-400">LAUNCH20</span> for 20% off
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Pricing Cards */}
@@ -286,21 +378,46 @@ export default function PricingSection() {
               </div>
 
               <div className="mb-8">
-                <div className="flex items-end gap-1">
-                  <span className="text-5xl font-extrabold text-white">
-                    {plan.monthlyPrice === 'Custom'
-                      ? 'Custom'
-                      : `₹${isYearly ? plan.yearlyPrice : plan.monthlyPrice}`}
-                  </span>
-                  {plan.monthlyPrice !== 'Custom' && (
-                    <span className="text-slate-400 font-medium mb-1">/ month</span>
-                  )}
-                </div>
-                {isYearly && plan.monthlyPrice !== 'Custom' && typeof plan.yearlyPrice === 'number' && (
-                  <p className="text-teal-400 text-sm mt-2 font-medium">
-                    Billed ₹{(plan.yearlyPrice * 12).toLocaleString()} annually ({(plan.creditsPerMonth * 12).toLocaleString()} credits)
-                  </p>
-                )}
+                {(() => {
+                  const baseDisplayPrice =
+                    plan.monthlyPrice === 'Custom'
+                      ? null
+                      : isYearly
+                      ? Number(plan.yearlyPrice)
+                      : Number(plan.monthlyPrice);
+                  const discountedDisplayPrice =
+                    baseDisplayPrice !== null && appliedCoupon
+                      ? Math.max(0, Math.round(baseDisplayPrice * (1 - appliedCoupon.discountRate)))
+                      : baseDisplayPrice;
+                  const yearlyTotal =
+                    typeof plan.yearlyPrice === 'number' ? plan.yearlyPrice * 12 : 0;
+                  const discountedYearlyTotal = appliedCoupon
+                    ? Math.max(0, Math.round(yearlyTotal * (1 - appliedCoupon.discountRate)))
+                    : yearlyTotal;
+
+                  return (
+                    <>
+                      <div className="flex items-end gap-2">
+                        {baseDisplayPrice !== null && appliedCoupon && (
+                          <span className="text-2xl font-bold text-slate-500 line-through mb-1">
+                            ₹{baseDisplayPrice}
+                          </span>
+                        )}
+                        <span className="text-5xl font-extrabold text-white">
+                          {discountedDisplayPrice === null ? 'Custom' : `₹${discountedDisplayPrice}`}
+                        </span>
+                        {plan.monthlyPrice !== 'Custom' && (
+                          <span className="text-slate-400 font-medium mb-1">/ month</span>
+                        )}
+                      </div>
+                      {isYearly && plan.monthlyPrice !== 'Custom' && typeof plan.yearlyPrice === 'number' && (
+                        <p className="text-teal-400 text-sm mt-2 font-medium">
+                          Billed ₹{discountedYearlyTotal.toLocaleString()} annually ({(plan.creditsPerMonth * 12).toLocaleString()} credits)
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="flex-1">

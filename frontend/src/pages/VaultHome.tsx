@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
@@ -15,7 +14,12 @@ import {
   CheckSquare,
   Database,
   MonitorSmartphone,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  Cpu,
 } from 'lucide-react';
+import SEOHead from '../components/seo/SEOHead';
 import PricingSection from '../components/vault/PricingSection';
 import VaultNavbar from '../components/vault/VaultNavbar';
 import { auth } from '../firebase';
@@ -137,6 +141,7 @@ const tools = [
 export default function VaultHome() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [showcaseTab, setShowcaseTab] = useState<'landing' | 'ui' | 'arch'>('landing');
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -150,18 +155,46 @@ export default function VaultHome() {
 
   return (
     <div ref={containerRef} className="relative min-h-[250vh] text-white font-sans selection:bg-teal-500/30">
-      <Helmet>
-        <title>SaaS Vault | Premium Digital Products & AI Tools for Founders</title>
-        <meta
-          name="description"
-          content="Discover premium UI kits, pitch deck generators, and AI prompt vaults designed specifically for SaaS founders and indie hackers to scale faster."
-        />
-        <meta property="og:title" content="SaaS Vault | Premium Digital Products for Founders" />
-        <meta
-          property="og:description"
-          content="Discover premium UI kits, pitch deck generators, and AI prompt vaults designed specifically for SaaS founders."
-        />
-      </Helmet>
+      <SEOHead
+        title="SaaS Vault | AI Startup Tools, UI Kits & SaaS Boilerplates for Founders"
+        description="Ship SaaS faster with production-ready React & Next.js UI kits, AI system architecture & pitch deck generators, 126+ engineered prompts, and deployable landing templates."
+        path="/"
+        keywords="SaaS UI Kits, AI Pitch Deck Generator, System Architecture Diagram AI, React Tailwind SaaS Templates, Indie Hacker Toolkit, SaaS Founder Tools"
+        jsonLd={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: 'Ikkish SaaS Vault',
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            url: 'https://tools.ikkish.in',
+            description:
+              'All-in-one SaaS founder suite featuring AI pitch deck generation, Mermaid system architecture kits, live HTML developer portfolio generator, 126+ curated prompts, and downloadable UI kits.',
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: [
+              {
+                '@type': 'Question',
+                name: 'How is SaaS Vault different from prompting ChatGPT directly?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'ChatGPT returns unstyled text snippets that still require wiring layouts, debugging code, and exporting formats. SaaS Vault combines multi-file production React/HTML/PDF ZIP codebases with structured AI pipelines that output live browser previews, Mermaid SVG diagrams, PPTX pitch decks, and Notion blueprints.',
+                },
+              },
+              {
+                '@type': 'Question',
+                name: 'Can I preview outputs and marketplace kits before buying?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'Yes. Every AI generator includes a zero-credit Sample Output preview button, Prompt Vault unlocks 6 curated prompts free without login, and every Marketplace kit displays real screenshots and full ZIP file manifests.',
+                },
+              },
+            ],
+          },
+        ]}
+      />
 
       <VaultNavbar />
 
@@ -225,6 +258,227 @@ export default function VaultHome() {
           </motion.div>
         </div>
       </div>
+
+      {/* See What You Can Ship Showcase */}
+      <section className="relative z-10 max-w-6xl mx-auto px-4 pb-24">
+        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-[2.5rem] p-6 md:p-10 shadow-2xl">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+            <div>
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 text-teal-300 text-xs font-bold uppercase tracking-wider mb-3">
+                <Cpu size={14} /> Real Deliverables, Zero Fluff
+              </span>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+                See What You Can Ship in 60 Seconds
+              </h2>
+              <p className="text-slate-400 mt-2 max-w-xl">
+                Every kit includes real source files and live screenshots. Every AI generator includes a zero-credit sample run before you spend a single rupee.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('landing')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  showcaseTab === 'landing'
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                SaaS Landing Kits
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('ui')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  showcaseTab === 'ui'
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                React & Tailwind UI
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('arch')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  showcaseTab === 'arch'
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                AI Builders & Samples
+              </button>
+            </div>
+          </div>
+
+          {showcaseTab === 'landing' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                <img
+                  src="/previews/landing_kit_saas.png"
+                  alt="SaaS Landing Page Kit live preview"
+                  className="w-full h-auto object-cover"
+                />
+              </div>
+              <div className="lg:col-span-5 space-y-5">
+                <h3 className="text-2xl font-bold text-white">Deployable HTML/Tailwind Landing & Social Kits</h3>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Stop tweaking hero sections for three days. Download battle-tested SaaS, AI, FinTech, Health, and EdTech landing pages ready to deploy to Vercel or Cloudflare in 2 minutes.
+                </p>
+                <ul className="space-y-2.5 text-sm text-slate-300">
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Responsive HTML/CSS + Social Media Canva/SVG templates
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Clean semantic markup with zero bloat or vendor lock-in
+                  </li>
+                </ul>
+                <Link
+                  to="/product/landing_kit_saas"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
+                >
+                  Inspect SaaS Landing Kit <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {showcaseTab === 'ui' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                <img
+                  src="/previews/ecommerce_ui_kit.png"
+                  alt="E-Commerce & SaaS UI Kit preview"
+                  className="w-full h-auto object-cover"
+                />
+              </div>
+              <div className="lg:col-span-5 space-y-5">
+                <h3 className="text-2xl font-bold text-white">Full React + Vite + TypeScript UI Codebases</h3>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Real multi-file production repositories — complete with routing, reusable components, cart/dashboard layouts, and Tailwind styling you can inspect in the file manifest before buying.
+                </p>
+                <ul className="space-y-2.5 text-sm text-slate-300">
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Instant ZIP delivery + verified archive tree preview
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Commercial license for unlimited client & SaaS projects
+                  </li>
+                </ul>
+                <Link
+                  to="/market"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
+                >
+                  Browse Full Marketplace <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {showcaseTab === 'arch' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <Link
+                to="/tool/arch-kit"
+                className="p-6 rounded-2xl bg-slate-900/70 border border-white/10 hover:border-teal-500/40 transition-all group"
+              >
+                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-teal-300 transition-colors">
+                  Tech Architecture & DB Kit
+                </h3>
+                <p className="text-slate-400 text-sm mb-4">
+                  Generates live Mermaid system diagrams, SQL schemas, and API specs. Try Sample Output free with 0 credits.
+                </p>
+                <span className="text-xs font-bold text-teal-400 inline-flex items-center gap-1">
+                  Try Free Sample <ArrowRight size={14} />
+                </span>
+              </Link>
+              <Link
+                to="/tool/dev-portfolio"
+                className="p-6 rounded-2xl bg-slate-900/70 border border-white/10 hover:border-teal-500/40 transition-all group"
+              >
+                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-teal-300 transition-colors">
+                  Live Portfolio HTML Generator
+                </h3>
+                <p className="text-slate-400 text-sm mb-4">
+                  Previews your generated website in an interactive Desktop/Mobile frame with 1-click index.html download.
+                </p>
+                <span className="text-xs font-bold text-teal-400 inline-flex items-center gap-1">
+                  Preview Sample Site <ArrowRight size={14} />
+                </span>
+              </Link>
+              <Link
+                to="/prompt-vault"
+                className="p-6 rounded-2xl bg-slate-900/70 border border-white/10 hover:border-teal-500/40 transition-all group"
+              >
+                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-teal-300 transition-colors">
+                  126+ Battle-Tested Prompts
+                </h3>
+                <p className="text-slate-400 text-sm mb-4">
+                  Read 6 complete prompts free without signing up — engineered across GTM, Coding, Design, and Sales.
+                </p>
+                <span className="text-xs font-bold text-teal-400 inline-flex items-center gap-1">
+                  Read 6 Free Prompts <ArrowRight size={14} />
+                </span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Why Founders Choose SaaS Vault Over Raw ChatGPT */}
+      <section className="relative z-10 max-w-6xl mx-auto px-4 pb-20">
+        <div className="text-center mb-10">
+          <h2 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight mb-3">
+            Why Founders Choose SaaS Vault Over Raw ChatGPT
+          </h2>
+          <p className="text-slate-400 max-w-2xl mx-auto text-sm md:text-base">
+            Generic AI gives you raw paragraphs to stitch together. SaaS Vault delivers finished artifacts, schemas, and production repositories.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-7 rounded-3xl bg-white/[0.03] border border-white/10">
+            <h3 className="text-lg font-bold text-slate-300 mb-5 flex items-center gap-2">
+              <XCircle size={20} className="text-rose-400" /> Prompting Raw AI From Scratch
+            </h3>
+            <ul className="space-y-3.5 text-sm text-slate-400">
+              <li className="flex items-start gap-2.5">
+                <XCircle size={16} className="text-rose-400/80 shrink-0 mt-0.5" />
+                Copy-pasting broken single-file React snippets and debugging missing CSS & routing for hours
+              </li>
+              <li className="flex items-start gap-2.5">
+                <XCircle size={16} className="text-rose-400/80 shrink-0 mt-0.5" />
+                Generic bullet-point pitch outlines you still have to manually lay out in PowerPoint
+              </li>
+              <li className="flex items-start gap-2.5">
+                <XCircle size={16} className="text-rose-400/80 shrink-0 mt-0.5" />
+                Trial-and-error prompt writing for database ERDs, SEO funnels, and GTM playbooks
+              </li>
+            </ul>
+          </div>
+          <div className="p-7 rounded-3xl bg-gradient-to-br from-teal-500/10 to-blue-500/10 border border-teal-500/30 shadow-[0_0_40px_rgba(20,184,166,0.1)]">
+            <h3 className="text-lg font-bold text-white mb-5 flex items-center gap-2">
+              <CheckCircle2 size={20} className="text-teal-400" /> Building With Ikkish SaaS Vault
+            </h3>
+            <ul className="space-y-3.5 text-sm text-slate-200">
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-teal-400 shrink-0 mt-0.5" />
+                Complete downloadable React/HTML/PDF kits with verified manifests and live screenshots
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-teal-400 shrink-0 mt-0.5" />
+                Purpose-built pipelines exporting PPTX/PDF decks, SVG architecture diagrams, and single-file HTML
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-teal-400 shrink-0 mt-0.5" />
+                126+ pre-tuned domain prompts + instant GST/receipt invoicing and commercial rights
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <PricingSection />
 

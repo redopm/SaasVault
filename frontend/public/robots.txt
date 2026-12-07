@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /print/
 Disallow: /generator/
+Disallow: /user/
+Disallow: /purchase-success
 
 Sitemap: https://tools.ikkish.in/sitemap.xml

@@ -1,11 +1,12 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { HelmetProvider, Helmet } from 'react-helmet-async';
+import { HelmetProvider } from 'react-helmet-async';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import OceanWave from './components/ui/OceanWave';
 import VaultHome from './pages/VaultHome';
+import SEOHead from './components/seo/SEOHead';
 import { AuthProvider } from './context/AuthContext';
 import { usePageTracking } from './hooks/usePageTracking';
 
@@ -94,18 +95,46 @@ function PageLoader() {
 function PitchKingHome() {
   return (
     <div className="min-h-screen ocean-aurora-bg text-text font-sans relative overflow-x-hidden">
-      <Helmet>
-        <title>PitchKing | AI Pitch Deck Generator for Startups</title>
-        <meta
-          name="description"
-          content="Generate a highly-polished, YC-style pitch deck for your SaaS startup in 5 minutes using AI. Export to high-res PDF and PPTX instantly."
-        />
-        <meta
-          name="keywords"
-          content="AI Pitch Deck, Startup Pitch Deck, Pitch Deck Generator, YC Pitch Deck, SaaS Pitch Deck Maker, Investor Presentation"
-        />
-        <link rel="canonical" href="https://tools.ikkish.in/pitchking" />
-      </Helmet>
+      <SEOHead
+        title="PitchKing | AI Pitch Deck Generator for Startups"
+        description="Generate a highly-polished, YC-style pitch deck for your SaaS startup in 5 minutes using AI. Export to high-res PDF and PPTX instantly."
+        path="/pitchking"
+        keywords="AI Pitch Deck Generator, YC Pitch Deck Maker, Startup Investor Deck Builder, SaaS Pitch Deck PDF PPTX, PitchKing"
+        jsonLd={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: 'PitchKing by SaaS Vault',
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            url: 'https://tools.ikkish.in/pitchking',
+            description:
+              'AI pitch deck generator that turns startup ideas into investor-ready YC-style slides with instant PDF & PPTX export.',
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: [
+              {
+                '@type': 'Question',
+                name: 'How does PitchKing generate a YC-style pitch deck?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'Describe your startup problem, solution, market, and traction once, and PitchKing structures a 10+ slide investor narrative with tailored charts and clean layouts exportable to PDF and PPTX.',
+                },
+              },
+              {
+                '@type': 'Question',
+                name: 'Can I edit or export my pitch deck to PowerPoint?',
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: 'Yes. Every generated deck can be customized inside the editor and downloaded in high-resolution PDF and editable PPTX formats.',
+                },
+              },
+            ],
+          },
+        ]}
+      />
 
       <div className="relative min-h-screen flex flex-col items-center justify-center pt-20 pb-32">
         <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-gradient-to-br from-primary/30 to-secondary/10 rounded-[60%_40%_30%_70%/60%_30%_70%_40%] animate-[morph_8s_ease-in-out_infinite] blur-3xl pointer-events-none"></div>

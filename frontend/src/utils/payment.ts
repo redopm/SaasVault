@@ -1,4 +1,5 @@
 import { logEvent } from 'firebase/analytics';
+import toast from 'react-hot-toast';
 import { analytics } from '../firebase';
 import { API_URL } from './api';
 
@@ -6,7 +7,8 @@ export const processPayment = async (
   amount: number,
   token: string,
   planCredits: number,
-  userInfo?: { name?: string | null; email?: string | null }
+  userInfo?: { name?: string | null; email?: string | null },
+  couponCode?: string
 ): Promise<boolean> => {
   try {
     const orderRes = await fetch(`${API_URL}/api/payment/create-order`, {
@@ -15,12 +17,18 @@ export const processPayment = async (
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ amount, credits: planCredits, type: 'credits' }),
+      body: JSON.stringify({
+        amount,
+        credits: planCredits,
+        type: 'credits',
+        coupon_code: couponCode || '',
+      }),
     });
     const orderData = await orderRes.json();
 
     if (!orderData.success) {
       console.error('Order creation failed', orderData.error);
+      toast.error(orderData.error || 'Could not start checkout. Please try again.');
       return false;
     }
 

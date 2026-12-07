@@ -5,6 +5,7 @@ from flask import Blueprint, request, jsonify, g
 from firebase_admin import firestore, storage
 from routes.auth import require_auth
 from utils.credits import is_admin_email
+from utils.email_sender import send_purchase_receipt_async
 
 saas_market_bp = Blueprint("saas_market_routes", __name__)
 
@@ -25,7 +26,6 @@ def _serialize_timestamp(val):
     return str(val)
 
 
-# Hardcoded product definitions
 MARKET_PRODUCTS = {
     "ecommerce_ui_kit": {
         "name": "E-commerce Dashboard UI Kit",
@@ -37,6 +37,19 @@ MARKET_PRODUCTS = {
             "Built with Tailwind CSS v4",
             "Recharts Data Visualizations",
         ],
+        "tech_stack": ["React", "TypeScript", "Tailwind CSS", "Recharts"],
+        "file_size_label": "58 KB · 24 Source Files",
+        "zip_contents": [
+            "ecommerce_ui_kit_source/index.html",
+            "ecommerce_ui_kit_source/package.json",
+            "ecommerce_ui_kit_source/tailwind.config.js",
+            "ecommerce_ui_kit_source/src/App.tsx",
+            "ecommerce_ui_kit_source/src/components/StoreAdmin.tsx",
+            "ecommerce_ui_kit_source/src/components/VendorPortal.tsx",
+            "ecommerce_ui_kit_source/src/components/MarketingAnalytics.tsx",
+            "ecommerce_ui_kit_source/README.md",
+        ],
+        "preview_image": "/previews/ecommerce_ui_kit.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -50,6 +63,17 @@ MARKET_PRODUCTS = {
             "Fully Responsive & Dark Mode Support",
             "Figma Source Files Included",
         ],
+        "tech_stack": ["React", "TypeScript", "Tailwind CSS", "Vite"],
+        "file_size_label": "51 KB · 24 Source Files",
+        "zip_contents": [
+            "saas_dashboard_ui_kit/index.html",
+            "saas_dashboard_ui_kit/package.json",
+            "saas_dashboard_ui_kit/tailwind.config.js",
+            "saas_dashboard_ui_kit/src/App.tsx",
+            "saas_dashboard_ui_kit/src/templates/",
+            "saas_dashboard_ui_kit/README.md",
+        ],
+        "preview_image": "/previews/saas_dashboard_ui_kit.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -63,6 +87,10 @@ MARKET_PRODUCTS = {
             "Invoicing & Contracts DB",
             "Automated Client Questionnaires",
         ],
+        "tech_stack": ["Notion", "SOP Templates", "Client Portal"],
+        "file_size_label": "Coming Soon",
+        "zip_contents": [],
+        "preview_image": "",
         "isComingSoon": True,
         "link": "https://www.notion.so/example_agency_kit",
     },
@@ -76,6 +104,10 @@ MARKET_PRODUCTS = {
             "Mobile Optimization Guide",
             "Notion Database Format",
         ],
+        "tech_stack": ["10-Page PDF", "CRO Audit", "SaaS UX"],
+        "file_size_label": "178 KB · 10-Page Guide",
+        "zip_contents": ["SaaS_UX_Audit_Checklist.pdf"],
+        "preview_image": "/previews/ux_audit_checklist.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -89,6 +121,19 @@ MARKET_PRODUCTS = {
             "Decoy Pricing & Waitlist Sections",
             "CSS Variable Customization Guide",
         ],
+        "tech_stack": ["HTML5", "CSS3", "Vanilla JS", "Social Templates"],
+        "file_size_label": "17 KB · 8 Assets",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "01_Landing_Page/style.css",
+            "01_Landing_Page/script.js",
+            "02_Social_Media_Kit/01_launch_day.html",
+            "02_Social_Media_Kit/02_testimonial.html",
+            "02_Social_Media_Kit/03_feature_bento.html",
+            "02_Social_Media_Kit/04_twitter_header.html",
+            "02_Social_Media_Kit/05_linkedin_post.html",
+        ],
+        "preview_image": "/previews/landing_kit_saas.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -102,6 +147,13 @@ MARKET_PRODUCTS = {
             "4 AI-Themed Social Assets (HTML)",
             "Waitlist Capture Section Built-in",
         ],
+        "tech_stack": ["HTML5", "Glassmorphism CSS", "Social Kit"],
+        "file_size_label": "11 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_ai.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -115,6 +167,13 @@ MARKET_PRODUCTS = {
             "4 LinkedIn Authority Post Templates",
             "Services & Pricing Section Built-in",
         ],
+        "tech_stack": ["HTML5", "Editorial CSS", "LinkedIn Templates"],
+        "file_size_label": "10 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_agency.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -128,6 +187,13 @@ MARKET_PRODUCTS = {
             "4 Ad Creative Templates (HTML)",
             "Trust Badge & Review Grid Sections",
         ],
+        "tech_stack": ["HTML5", "D2C CRO", "Ad Creatives"],
+        "file_size_label": "9 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_ecommerce.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -141,6 +207,13 @@ MARKET_PRODUCTS = {
             "4 Launch Promo Templates (HTML)",
             "5-Email Nurture Sequence Guide",
         ],
+        "tech_stack": ["HTML5", "Course Landing", "Promo Kit"],
+        "file_size_label": "9 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_edtech.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -154,6 +227,13 @@ MARKET_PRODUCTS = {
             "4 Launch Day Social Assets (HTML)",
             "Netlify Deploy Guide Included",
         ],
+        "tech_stack": ["HTML5", "Device Mockups", "App Store Assets"],
+        "file_size_label": "9 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_mobile.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -167,6 +247,13 @@ MARKET_PRODUCTS = {
             "4 Educational Social Templates (HTML)",
             "HIPAA Disclaimer Copy Templates",
         ],
+        "tech_stack": ["HTML5", "HealthTech UI", "Social Templates"],
+        "file_size_label": "9 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_health.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -180,6 +267,13 @@ MARKET_PRODUCTS = {
             "4 Twitter Thread Graphics (HTML)",
             "Investor Metrics Section Built-in",
         ],
+        "tech_stack": ["HTML5", "FinTech Navy UI", "Twitter Assets"],
+        "file_size_label": "10 KB · Deploy-Ready",
+        "zip_contents": [
+            "01_Landing_Page/index.html",
+            "02_Social_Media_Kit/social_media.html",
+        ],
+        "preview_image": "/previews/landing_kit_fintech.png",
         "isComingSoon": False,
         "link": "FIREBASE_STORAGE",
     },
@@ -257,6 +351,10 @@ def get_products():
             "name": data["name"],
             "description": data["description"],
             "features": data["features"],
+            "tech_stack": data.get("tech_stack", []),
+            "file_size_label": data.get("file_size_label", ""),
+            "zip_contents": data.get("zip_contents", []),
+            "preview_image": data.get("preview_image", ""),
             "isComingSoon": data["isComingSoon"],
         }
     return jsonify({"success": True, "products": safe_products})
@@ -391,6 +489,15 @@ def verify_market_payment():
         if already:
             return jsonify({"success": False, "error": "Payment already verified"}), 400
 
+        send_purchase_receipt_async(
+            to_email=g.get("user_email", ""),
+            item_name=product["name"],
+            amount_inr=float(product["price_inr"]),
+            payment_id=razorpay_payment_id,
+            credits_awarded=0,
+            is_market_product=True,
+        )
+
         return jsonify({
             "success": True,
             "payment_id": razorpay_payment_id,
@@ -432,11 +539,9 @@ def download_product(product_id):
                 return jsonify({"success": False, "error": "Unauthorized: You have not purchased this product."}), 403
             purchase_ref = existing_purchases[0].reference
 
-        # Handle external link products cleanly
         if product.get("link") != "FIREBASE_STORAGE":
             return jsonify({"success": True, "url": product["link"]})
 
-        # Verify storage object exists BEFORE consuming a download slot
         bucket_name = os.getenv("FIREBASE_STORAGE_BUCKET", "ikkish-prep.firebasestorage.app")
         try:
             bucket = storage.bucket(bucket_name)
