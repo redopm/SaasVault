@@ -146,7 +146,7 @@ const tools = [
   {
     id: 11,
     title: 'Full-Stack SaaS Boilerplate',
-    description: 'React 19 + Flask starter wired with Auth, Razorpay HMAC webhooks, SMTP receipts, Pytest & Docker.',
+    description: 'Pytest-verified 34-file React 19 + Flask + SQLAlchemy starter with RBAC, Razorpay HMAC & 18% GST invoices.',
     icon: <Layers size={28} className="text-teal-400" />,
     link: '/product/fullstack_saas_boilerplate',
     type: 'Codebase Kit',
@@ -448,9 +448,9 @@ export default function VaultHome() {
                 />
               </div>
               <div className="lg:col-span-5 space-y-5">
-                <h3 className="text-2xl font-bold text-white">Production React 19 + Flask + Razorpay Starter</h3>
+                <h3 className="text-2xl font-bold text-white">Production React 19 + Flask + SQLAlchemy + Razorpay Starter</h3>
                 <p className="text-slate-300 text-sm leading-relaxed">
-                  Save 40+ engineering hours. Clone a complete 23-file repository with AuthContext, Razorpay checkout hook, idempotent HMAC webhook verification, SMTP receipt mailer, Pytest & Docker/Nginx.
+                  Save 45+ engineering hours. Clone a complete 34-file repository with SQLAlchemy ORM, Owner/Admin/Member RBAC, Razorpay HMAC checkout &amp; webhooks, 18% GST tax invoices, Pytest &amp; Docker/Nginx.
                 </p>
                 <ul className="space-y-2.5 text-sm text-slate-300">
                   <li className="flex items-center gap-2.5">
@@ -466,7 +466,7 @@ export default function VaultHome() {
                   to="/product/fullstack_saas_boilerplate"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
                 >
-                  Inspect 23-File Boilerplate <ArrowRight size={16} />
+                  Inspect 34-File Boilerplate <ArrowRight size={16} />
                 </Link>
               </div>
             </div>
