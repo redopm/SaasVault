@@ -4,8 +4,10 @@ import razorpay
 from flask import Blueprint, request, jsonify, g
 from firebase_admin import firestore, storage
 from routes.auth import require_auth
+from extensions import limiter
 from utils.credits import is_admin_email
 from utils.email_sender import send_purchase_receipt_async
+from utils.security import validate_doc_id
 
 saas_market_bp = Blueprint("saas_market_routes", __name__)
 
@@ -655,6 +657,7 @@ def get_my_purchases():
 
 @saas_market_bp.route("/api/saas-market/create-order", methods=["POST"])
 @require_auth
+@limiter.limit("15 per hour")
 def create_market_order():
     client, razorpay_key_id = _get_razorpay_client()
     if not client:
@@ -729,6 +732,7 @@ def create_market_order():
 
 @saas_market_bp.route("/api/saas-market/verify", methods=["POST"])
 @require_auth
+@limiter.limit("20 per hour")
 def verify_market_payment():
     client, _ = _get_razorpay_client()
     if not client:
@@ -736,13 +740,13 @@ def verify_market_payment():
 
     try:
         data = request.get_json(silent=True) or {}
-        razorpay_order_id = data.get("razorpay_order_id")
+        razorpay_order_id = validate_doc_id(data.get("razorpay_order_id"))
         razorpay_payment_id = data.get("razorpay_payment_id")
         razorpay_signature = data.get("razorpay_signature")
         uid = g.user_id
 
         if not razorpay_order_id or not razorpay_payment_id or not razorpay_signature:
-            return jsonify({"success": False, "error": "Missing payment verification data"}), 400
+            return jsonify({"success": False, "error": "Missing or invalid payment verification data"}), 400
 
         client.utility.verify_payment_signature({
             "razorpay_order_id": razorpay_order_id,
@@ -796,6 +800,7 @@ def verify_market_payment():
 
 @saas_market_bp.route("/api/saas-market/download/<product_id>", methods=["GET"])
 @require_auth
+@limiter.limit("20 per hour")
 def download_product(product_id):
     """Secure download route for digital products."""
     try:

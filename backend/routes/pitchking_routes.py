@@ -3,6 +3,7 @@ import os
 import json
 import uuid
 import tempfile
+import urllib.parse
 from flask import Blueprint, request, jsonify, send_file, g
 from firebase_admin import firestore
 from routes.auth import require_auth
@@ -10,6 +11,7 @@ from extensions import limiter
 from utils.credits import deduct_credits_tx, refund_credits_tx
 from utils.gemini_client import generate_text, strip_code_fences
 from utils.pptx_generator import generate_pptx
+from utils.security import is_safe_public_http_url, sanitize_deck_data, validate_doc_id
 
 pitchking_bp = Blueprint("pitchking", __name__)
 
@@ -33,6 +35,23 @@ def _serialize_timestamp(val):
     if hasattr(val, "isoformat"):
         return val.isoformat()
     return str(val)
+
+
+def _route_guard(route, allowed_origin: str):
+    """Block Playwright from accessing internal network, localhost (except allowed_origin), or file:// URLs."""
+    req_url = route.request.url
+    if req_url.startswith("data:") or req_url.startswith("blob:"):
+        route.continue_()
+        return
+    parsed = urllib.parse.urlparse(req_url)
+    allowed_parsed = urllib.parse.urlparse(allowed_origin)
+    if (parsed.scheme, parsed.netloc) == (allowed_parsed.scheme, allowed_parsed.netloc):
+        route.continue_()
+        return
+    if is_safe_public_http_url(req_url):
+        route.continue_()
+        return
+    route.abort()
 
 
 def _send_and_cleanup(file_path: str, download_name: str, mimetype: str):
@@ -159,12 +178,16 @@ def generate_pitch():
 
 @pitchking_bp.route("/export", methods=["POST"])
 @require_auth
+@limiter.limit("10 per hour")
 def export_pdf():
     data = request.get_json(silent=True) or {}
     if "deck_data" not in data:
         return jsonify({"error": "Missing deck_data"}), 400
 
     deck_data = data["deck_data"]
+    valid_deck, deck_err = sanitize_deck_data(deck_data)
+    if not valid_deck:
+        return jsonify({"error": deck_err}), 400
     theme = data.get("theme", "aurora") if data.get("theme") in ALL_THEMES else "aurora"
     uid = g.user_id
     user_email = g.get("user_email", "").lower()
@@ -196,6 +219,7 @@ def export_pdf():
             browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-setuid-sandbox"])
             page = browser.new_page()
             frontend_url = os.environ.get("FRONTEND_URL", "https://tools.ikkish.in")
+            page.route("**/*", lambda route: _route_guard(route, frontend_url))
             page.goto(f"{frontend_url}/print/{job_id}", wait_until="networkidle")
             page.wait_for_selector(".print-ready", timeout=30000)
             page.pdf(
@@ -231,12 +255,16 @@ def export_pdf():
 
 @pitchking_bp.route("/export-pptx", methods=["POST"])
 @require_auth
+@limiter.limit("10 per hour")
 def export_pptx():
     data = request.get_json(silent=True) or {}
     if "deck_data" not in data:
         return jsonify({"error": "Missing deck_data"}), 400
 
     deck_data = data["deck_data"]
+    valid_deck, deck_err = sanitize_deck_data(deck_data)
+    if not valid_deck:
+        return jsonify({"error": deck_err}), 400
     theme = data.get("theme", "aurora") if data.get("theme") in ALL_THEMES else "aurora"
     uid = g.user_id
     user_email = g.get("user_email", "").lower()
@@ -282,6 +310,9 @@ def export_free_pdf():
         return jsonify({"error": "Missing deck_data"}), 400
 
     deck_data = data["deck_data"]
+    valid_deck, deck_err = sanitize_deck_data(deck_data)
+    if not valid_deck:
+        return jsonify({"error": deck_err}), 400
     valid_themes = ["aurora", "minimal_light", "corporate_blue"]
     theme = data.get("theme", "aurora") if data.get("theme") in valid_themes else "aurora"
 
@@ -303,6 +334,7 @@ def export_free_pdf():
             browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-setuid-sandbox"])
             page = browser.new_page()
             frontend_url = os.environ.get("FRONTEND_URL", "https://tools.ikkish.in")
+            page.route("**/*", lambda route: _route_guard(route, frontend_url))
             page.goto(f"{frontend_url}/print/{job_id}", wait_until="networkidle")
             page.wait_for_selector(".print-ready", timeout=30000)
             page.pdf(
@@ -332,7 +364,12 @@ def export_free_pdf():
 
 
 @pitchking_bp.route("/print-job/<job_id>", methods=["GET"])
+@limiter.limit("30 per minute")
 def get_print_job(job_id):
+    try:
+        uuid.UUID(job_id)
+    except ValueError:
+        return jsonify({"error": "Invalid job ID"}), 400
     db = firestore.client()
     doc = db.collection("print_jobs").document(job_id).get()
     if not doc.exists:
@@ -343,14 +380,22 @@ def get_print_job(job_id):
 # ─── Cloud Deck Persistence (Save / List / Delete) ────────────────────────────
 @pitchking_bp.route("/decks", methods=["POST"])
 @require_auth
+@limiter.limit("30 per hour")
 def save_deck():
     data = request.get_json(silent=True) or {}
     deck_data = data.get("deck_data")
-    if not deck_data or not isinstance(deck_data, dict):
-        return jsonify({"success": False, "error": "Invalid deck_data"}), 400
+    valid_deck, deck_err = sanitize_deck_data(deck_data)
+    if not valid_deck:
+        return jsonify({"success": False, "error": deck_err or "Invalid deck_data"}), 400
 
     uid = g.user_id
-    deck_id = (data.get("deck_id") or "").strip() or str(uuid.uuid4())
+    raw_deck_id = (data.get("deck_id") or "").strip()
+    if raw_deck_id:
+        deck_id = validate_doc_id(raw_deck_id)
+        if not deck_id:
+            return jsonify({"success": False, "error": "Invalid deck_id"}), 400
+    else:
+        deck_id = str(uuid.uuid4())
     title = str(data.get("title") or "").strip()[:120]
     if not title:
         slides = deck_data.get("slides") or []
@@ -405,8 +450,11 @@ def list_decks():
 @pitchking_bp.route("/decks/<deck_id>", methods=["DELETE"])
 @require_auth
 def delete_deck(deck_id):
+    clean_id = validate_doc_id(deck_id)
+    if not clean_id:
+        return jsonify({"success": False, "error": "Invalid deck_id"}), 400
     db = firestore.client()
-    doc_ref = db.collection("pitchking_decks").document(deck_id)
+    doc_ref = db.collection("pitchking_decks").document(clean_id)
     doc = doc_ref.get()
     if not doc.exists:
         return jsonify({"success": False, "error": "Deck not found"}), 404
@@ -418,10 +466,14 @@ def delete_deck(deck_id):
 
 @pitchking_bp.route("/decks/<deck_id>/share", methods=["POST"])
 @require_auth
+@limiter.limit("20 per hour")
 def share_deck(deck_id):
     """Enable public DocSend-style investor link for a saved deck."""
+    clean_id = validate_doc_id(deck_id)
+    if not clean_id:
+        return jsonify({"success": False, "error": "Invalid deck_id"}), 400
     db = firestore.client()
-    doc_ref = db.collection("pitchking_decks").document(deck_id)
+    doc_ref = db.collection("pitchking_decks").document(clean_id)
     doc = doc_ref.get()
     if not doc.exists:
         return jsonify({"success": False, "error": "Deck not found. Save the deck first."}), 404
@@ -443,12 +495,16 @@ def share_deck(deck_id):
 
 
 @pitchking_bp.route("/shared/<share_id>", methods=["GET"])
+@limiter.limit("60 per minute")
 def get_shared_deck(share_id):
     """Public investor viewer endpoint that increments deck view count."""
+    clean_share_id = validate_doc_id(share_id)
+    if not clean_share_id:
+        return jsonify({"success": False, "error": "Invalid share link."}), 400
     db = firestore.client()
     docs = (
         db.collection("pitchking_decks")
-        .where("share_id", "==", share_id)
+        .where("share_id", "==", clean_share_id)
         .limit(1)
         .stream()
     )
@@ -484,8 +540,9 @@ def critique_deck():
     """AI VC Roast & Investor Readiness Scorecard (10 Credits)."""
     data = request.get_json(silent=True) or {}
     deck_data = data.get("deck_data")
-    if not isinstance(deck_data, dict) or not (deck_data.get("slides") or []):
-        return jsonify({"success": False, "error": "Missing deck_data slides."}), 400
+    valid_deck, deck_err = sanitize_deck_data(deck_data)
+    if not valid_deck or not (deck_data.get("slides") or []):
+        return jsonify({"success": False, "error": deck_err or "Missing deck_data slides."}), 400
 
     uid = g.user_id
     user_email = g.get("user_email", "").lower()

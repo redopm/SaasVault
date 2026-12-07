@@ -760,3 +760,132 @@ def test_mega_bundle_unlocks_all_kits_and_new_credit_plans(client, fake_db):
     with patch("routes.payment_routes._get_razorpay_client", return_value=(fake_rzp, "rzp_test_1")):
         w = client.post("/api/payment/create-order", json={"amount": 249, "credits": 250, "type": "credits"}, headers=auth_headers())
     assert w.status_code == 200 and w.get_json()["amount"] == 24900
+
+
+# ─── 9. Security Hardening Regression Tests ─────────────────────────────────────
+def test_security_ssrf_and_github_validation():
+    from utils.security import is_safe_public_http_url, validate_github_username
+
+    # Block private, loopback, Oracle/AWS IMDS, and dangerous schemes
+    assert is_safe_public_http_url("http://169.254.169.254/opc/v2/instance/") is False
+    assert is_safe_public_http_url("http://127.0.0.1:10001/api/health") is False
+    assert is_safe_public_http_url("http://10.0.0.1/admin") is False
+    assert is_safe_public_http_url("file:///etc/passwd") is False
+    assert is_safe_public_http_url("javascript:alert(1)") is False
+    assert is_safe_public_http_url("https://user:pass@example.com/img.png") is False
+
+    # Allow mocked public global IP
+    fake_addr = [(2, 1, 6, "", ("151.101.1.69", 0))]
+    with patch("utils.security.socket.getaddrinfo", return_value=fake_addr):
+        assert is_safe_public_http_url("https://images.unsplash.com/photo-1.jpg") is True
+
+    # GitHub username validation
+    assert validate_github_username("../../orgs/evil") is None
+    assert validate_github_username("user/repo") is None
+    assert validate_github_username("") is None
+    assert validate_github_username("redopm") == "redopm"
+    assert validate_github_username("@octo-cat") == "octo-cat"
+
+
+def test_security_payment_and_pro_expiry_hardening(client, fake_db):
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+
+    # 1. Empty cart must be rejected (400), never creating a FREE_ order
+    fake_rzp = MagicMock()
+    with patch("routes.payment_routes._get_razorpay_client", return_value=(fake_rzp, "rzp_test_key")):
+        empty_cart = client.post(
+            "/api/payment/create-order",
+            json={"type": "cart", "items": []},
+            headers=auth_headers(),
+        )
+        assert empty_cart.status_code == 400
+        assert "pending_orders" not in fake_db.collections or len(fake_db.collections["pending_orders"]) == 0
+
+    # 2. Webhook amount mismatch must be rejected (400) and NOT grant credits
+    fake_db.collection("pending_orders").document("ord_sec_999").set({
+        "uid": "uid_user_1",
+        "amount": 958800,
+        "expected_credits": 36000,
+        "plan_months": 12,
+        "grant_pro": True,
+        "plan_tier": "pro",
+        "type": "credits",
+    })
+    fake_rzp.utility.verify_webhook_signature.return_value = True
+    with patch("routes.payment_routes._get_razorpay_client", return_value=(fake_rzp, "rzp_test_key")):
+        wh_bad = client.post(
+            "/api/payment/webhook",
+            data=json.dumps({
+                "event": "payment.captured",
+                "payload": {"payment": {"entity": {"id": "pay_bad", "order_id": "ord_sec_999", "status": "captured", "amount": 100}}},
+            }),
+            content_type="application/json",
+            headers={"X-Razorpay-Signature": "wh_sig"},
+        )
+        assert wh_bad.status_code == 400
+        assert fake_db.collections["users"]["uid_user_1"]["vault_credits"] == 25
+
+    # 3. Expired Pro status must lose Prompt Vault access unless hasAllAccessBundle=True
+    fake_db.collections["users"]["uid_user_1"]["isPro"] = True
+    fake_db.collections["users"]["uid_user_1"]["proExpiry"] = datetime.now(timezone.utc) - timedelta(days=2)
+    r_expired = client.get("/api/prompt-vault/prompts", headers=auth_headers())
+    assert r_expired.status_code == 403
+
+    fake_db.collections["users"]["uid_user_1"]["hasAllAccessBundle"] = True
+    r_bundle = client.get("/api/prompt-vault/prompts", headers=auth_headers())
+    assert r_bundle.status_code == 200
+
+    fake_db.collections["users"]["uid_user_1"]["hasAllAccessBundle"] = False
+    fake_db.collections["users"]["uid_user_1"]["proExpiry"] = datetime.now(timezone.utc) + timedelta(days=10)
+    r_future = client.get("/api/prompt-vault/prompts", headers=auth_headers())
+    assert r_future.status_code == 200
+
+
+def test_security_headers_csv_and_input_validation(client, fake_db):
+    import zipfile
+
+    client.post("/api/user/init", json={"name": "Alice"}, headers=auth_headers())
+
+    # 1. Security headers + Cache-Control: no-store on sensitive endpoints
+    prof = client.get("/api/user/profile", headers=auth_headers())
+    assert prof.status_code == 200
+    assert prof.headers.get("X-Content-Type-Options") == "nosniff"
+    assert prof.headers.get("X-Frame-Options") == "DENY"
+    assert prof.headers.get("Cache-Control") == "no-store"
+
+    # 2. Invalid UUID rejected on print-job endpoint
+    bad_job = client.get("/api/pitchking/print-job/not-a-uuid")
+    assert bad_job.status_code == 400
+
+    # 3. Path traversal deck_id and >25 slides rejected
+    bad_deck_id = client.post(
+        "/api/pitchking/decks",
+        json={"deck_id": "../bad", "deck_data": {"slides": [{"type": "title"}]}},
+        headers=auth_headers(),
+    )
+    assert bad_deck_id.status_code == 400
+
+    too_many_slides = client.post(
+        "/api/pitchking/decks",
+        json={"deck_data": {"slides": [{"type": "list"} for _ in range(30)]}},
+        headers=auth_headers(),
+    )
+    assert too_many_slides.status_code == 400
+
+    # 4. CSV formula injection neutralized
+    ws_payload = {
+        "workspace_name": "SecTest",
+        "databases": [
+            {
+                "name": "Leads",
+                "properties": [{"name": "Formula", "type": "Text"}],
+                "sample_rows": [{"Formula": '=HYPERLINK("http://evil")'}],
+            }
+        ],
+    }
+    zip_res = client.post("/api/tools/notion-workspace/export-zip", json={"workspace": ws_payload})
+    assert zip_res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(zip_res.data)) as zf:
+        csv_name = [n for n in zf.namelist() if n.endswith(".csv")][0]
+        csv_text = zf.read(csv_name).decode("utf-8")
+        assert "'=HYPERLINK" in csv_text

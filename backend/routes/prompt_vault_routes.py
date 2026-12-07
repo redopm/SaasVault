@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify, current_app, g
 from firebase_admin import firestore
 from routes.auth import require_auth, _ADMIN_EMAILS
@@ -94,6 +95,17 @@ def get_prompts():
                 user_data = user_doc.to_dict() or {}
                 if user_data.get("isPro", False) is True:
                     has_access = True
+                    if not user_data.get("hasAllAccessBundle"):
+                        pro_expiry = user_data.get("proExpiry")
+                        if isinstance(pro_expiry, str) and pro_expiry:
+                            try:
+                                pro_expiry = datetime.fromisoformat(pro_expiry.replace("Z", "+00:00"))
+                            except ValueError:
+                                pro_expiry = None
+                        if isinstance(pro_expiry, datetime):
+                            exp_utc = pro_expiry if pro_expiry.tzinfo else pro_expiry.replace(tzinfo=timezone.utc)
+                            if exp_utc < datetime.now(timezone.utc):
+                                has_access = False
 
         if not has_access:
             return jsonify({"success": False, "error": "Unauthorized. Purchase required."}), 403
@@ -105,4 +117,4 @@ def get_prompts():
         return jsonify({"success": True, "prompts": prompts})
     except Exception as e:
         print(f"Error fetching prompts: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Failed to fetch prompts."}), 500

@@ -9,6 +9,7 @@ import smtplib
 import threading
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from utils.security import sanitize_header_value
 
 
 def send_purchase_receipt(
@@ -22,6 +23,8 @@ def send_purchase_receipt(
     """Send a styled HTML receipt email synchronously. Returns True if sent."""
     smtp_email = os.getenv("SMTP_EMAIL", "").strip()
     smtp_pass = os.getenv("SMTP_PASSWORD", "").strip()
+    to_email = sanitize_header_value(to_email, max_len=254)
+    item_name = sanitize_header_value(item_name, max_len=200)
     if not smtp_email or not smtp_pass or not to_email or "@" not in to_email:
         return False
 

@@ -17,6 +17,7 @@ def _serialize_timestamp(val):
 
 @user_bp.route("/api/user/init", methods=["POST"])
 @require_auth
+@limiter.limit("20 per hour")
 def init_user_profile():
     """
     Idempotently initialize a user document on the server so clients never write
@@ -72,6 +73,7 @@ def init_user_profile():
 
 @user_bp.route("/api/user/profile", methods=["GET"])
 @require_auth
+@limiter.limit("60 per minute")
 def get_user_profile():
     try:
         uid = g.get("user_id")

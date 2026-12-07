@@ -1,9 +1,10 @@
 import os
 import sys
 import json
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # Ensure backend directory is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +44,7 @@ db_utils.init_db()
 
 # Create Flask App
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 # CORS Configuration — Explicit Origin Whitelist
 _default_origins = ",".join([
@@ -64,8 +66,24 @@ CORS(app, origins=_allowed_origins, supports_credentials=True)
 from extensions import limiter
 limiter.init_app(app)
 
-# Set Maximum File Upload Size (50 MB)
-app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+# Set Maximum File Upload Size (2 MB)
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.path.startswith((
+        "/api/user/",
+        "/api/payment/",
+        "/api/saas-market/download/",
+        "/api/prompt-vault/prompts",
+    )):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 # ============= REGISTER BLUEPRINTS =============
 from routes.pitchking_routes import pitchking_bp
@@ -91,8 +109,6 @@ def health_check():
     return jsonify({
         "success": True,
         "status": "ok",
-        "firebase": bool(firebase_admin._apps),
-        "gemini_configured": bool(os.getenv("GEMINI_API_KEY2") or os.getenv("GEMINI_API_KEY")),
     })
 
 
@@ -100,6 +116,11 @@ def health_check():
 @app.errorhandler(404)
 def not_found(e):
     return jsonify({"success": False, "error": "Endpoint not found"}), 404
+
+
+@app.errorhandler(413)
+def payload_too_large(e):
+    return jsonify({"success": False, "error": "Payload too large (max 2 MB)."}), 413
 
 
 @app.errorhandler(429)

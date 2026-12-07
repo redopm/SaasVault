@@ -7,6 +7,7 @@ from routes.auth import require_auth
 from extensions import limiter
 from utils.credits import deduct_credits_tx, refund_credits_tx, is_admin_email
 from utils.gemini_client import generate_text, strip_code_fences
+from utils.security import validate_doc_id
 
 arch_kit_bp = Blueprint("arch_kit", __name__)
 
@@ -139,11 +140,11 @@ def refund_credits():
         return jsonify({"success": False, "error": "Database not connected."}), 500
 
     data = request.get_json(silent=True) or {}
-    job_id = (data.get("job_id") or "").strip()
+    job_id = validate_doc_id(data.get("job_id"))
     reason = str(data.get("reason") or "parse_error")[:100]
 
     if not job_id:
-        return jsonify({"success": False, "error": "Missing job_id for refund."}), 400
+        return jsonify({"success": False, "error": "Missing or invalid job_id for refund."}), 400
 
     job_ref = db.collection("arch_kit_jobs").document(job_id)
     user_ref = db.collection("users").document(uid)
@@ -232,12 +233,15 @@ def get_history():
 @arch_kit_bp.route("/history/<job_id>", methods=["DELETE"])
 @require_auth
 def delete_history_item(job_id):
+    clean_id = validate_doc_id(job_id)
+    if not clean_id:
+        return jsonify({"success": False, "error": "Invalid job_id."}), 400
     db = _get_db()
     if not db:
         return jsonify({"success": False, "error": "Database not connected."}), 500
 
     try:
-        doc_ref = db.collection("arch_kit_jobs").document(job_id)
+        doc_ref = db.collection("arch_kit_jobs").document(clean_id)
         doc = doc_ref.get()
         if not doc.exists:
             return jsonify({"success": False, "error": "Diagram not found."}), 404

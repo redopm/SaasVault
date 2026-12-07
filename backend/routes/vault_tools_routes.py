@@ -17,6 +17,7 @@ from routes.auth import require_auth
 from extensions import limiter
 from utils.credits import deduct_credits_tx, refund_credits_tx
 from utils.gemini_client import generate_text, strip_code_fences
+from utils.security import validate_github_username, sanitize_csv_cell
 
 vault_tools_bp = Blueprint("vault_tools", __name__)
 
@@ -29,9 +30,9 @@ def _get_db():
 
 
 def _fetch_github_context(username: str) -> dict:
-    if not username:
+    clean_user = validate_github_username(username)
+    if not clean_user:
         return {}
-    clean_user = username.strip().lstrip("@")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "SaasVault-PortfolioGen"}
     profile_data = {}
     try:
@@ -563,17 +564,18 @@ def export_notion_zip():
         )
         zf.writestr("00_README_Notion_Import.md", readme)
 
-        for idx, page in enumerate(ws.get("pages") or [], start=1):
+        for idx, page in enumerate((ws.get("pages") or [])[:30], start=1):
             p_title = str(page.get("title") or f"Page_{idx}")
             p_slug = re.sub(r"[^a-z0-9]+", "_", p_title.lower()).strip("_") or f"page_{idx}"
-            md_body = f"# {page.get('icon', '')} {p_title}\n\n{page.get('markdown_content', '')}\n"
+            md_content = str(page.get("markdown_content", "") or "")[:25000]
+            md_body = f"# {page.get('icon', '')} {p_title}\n\n{md_content}\n"
             zf.writestr(f"pages/{idx:02d}_{p_slug}.md", md_body)
 
-        for idx, db_item in enumerate(ws.get("databases") or [], start=1):
+        for idx, db_item in enumerate((ws.get("databases") or [])[:20], start=1):
             db_name = str(db_item.get("name") or f"Database_{idx}")
             db_slug = re.sub(r"[^a-z0-9]+", "_", db_name.lower()).strip("_") or f"db_{idx}"
             props = [str(p.get("name") or "").strip() for p in (db_item.get("properties") or []) if p.get("name")]
-            sample_rows = db_item.get("sample_rows") or []
+            sample_rows = (db_item.get("sample_rows") or [])[:200]
             row_keys = []
             for r in sample_rows:
                 if isinstance(r, dict):
@@ -584,12 +586,12 @@ def export_notion_zip():
 
             csv_buf = io.StringIO()
             writer = csv.writer(csv_buf)
-            writer.writerow(headers)
+            writer.writerow([sanitize_csv_cell(h) for h in headers])
             for r in sample_rows:
                 if isinstance(r, dict):
-                    writer.writerow([r.get(h, "") for h in headers])
+                    writer.writerow([sanitize_csv_cell(r.get(h, "")) for h in headers])
             if not sample_rows:
-                writer.writerow([f"Sample {db_name} item"] + [""] * (len(headers) - 1))
+                writer.writerow([sanitize_csv_cell(f"Sample {db_name} item")] + [""] * (len(headers) - 1))
             zf.writestr(f"databases/{idx:02d}_{db_slug}.csv", csv_buf.getvalue())
 
     buf.seek(0)

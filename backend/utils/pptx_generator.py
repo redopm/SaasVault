@@ -1,11 +1,11 @@
 import io
 import re
-import requests
 from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.enum.text import PP_ALIGN
 from pptx.dml.color import RGBColor
+from utils.security import safe_fetch_public_image
 
 
 def hex_to_rgb(hex_code: str) -> RGBColor:
@@ -66,13 +66,11 @@ def _add_text(slide, text, x, y, w, h, size_pt, bold, rgb: RGBColor, align=PP_AL
 
 def _fetch_and_embed_image(slide, url: str, box_x: float, box_y: float, box_w: float, box_h: float) -> bool:
     """Safely download an external image URL, convert to PNG, and fit inside the target box."""
-    if not url or not isinstance(url, str) or not url.startswith(("http://", "https://")):
+    raw_bytes = safe_fetch_public_image(url)
+    if not raw_bytes:
         return False
     try:
-        resp = requests.get(url, timeout=5, headers={"User-Agent": "PitchKing-Exporter/1.0"})
-        if resp.status_code != 200 or len(resp.content) > 8 * 1024 * 1024:
-            return False
-        img = Image.open(io.BytesIO(resp.content)).convert("RGBA")
+        img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
         iw, ih = img.size
         if iw <= 0 or ih <= 0:
             return False

@@ -21,6 +21,7 @@ export default function PurchaseSuccess() {
   }
 
   const isFirebaseStorage = link === 'FIREBASE_STORAGE';
+  const safeLink = link && /^https?:\/\//i.test(link) ? link : '/user/profile';
 
   const handleSecureDownload = async () => {
     if (!productId) {
@@ -96,7 +97,7 @@ export default function PurchaseSuccess() {
             </button>
           ) : (
             <a
-              href={link}
+              href={safeLink}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-3 w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold py-4 px-8 rounded-2xl shadow-lg transition-transform hover:scale-105 mb-4"

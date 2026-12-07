@@ -7,6 +7,8 @@ from dateutil.relativedelta import relativedelta
 from flask import Blueprint, request, jsonify, g
 from firebase_admin import firestore
 from routes.auth import require_auth
+from extensions import limiter
+from utils.security import validate_doc_id
 
 payment_bp = Blueprint("payment_routes", __name__)
 
@@ -55,6 +57,7 @@ COUPONS = {
 
 
 @payment_bp.route("/api/payment/validate-coupon", methods=["POST"])
+@limiter.limit("20 per minute")
 def validate_coupon():
     """Public helper so checkout UI can preview valid coupon discounts before Razorpay order creation."""
     data = request.get_json(silent=True) or {}
@@ -170,7 +173,20 @@ def _apply_order_fulfillment_tx(db, order_id, payment_id, uid, pending_data):
             update_data["vault_credits"] = firestore.Increment(expected_credits)
         if grant_pro or (order_type == "subscription" and plan_months > 0):
             months_to_add = max(plan_months, 1)
-            new_expiry = datetime.now(timezone.utc) + relativedelta(months=months_to_add)
+            now_utc = datetime.now(timezone.utc)
+            base_expiry = now_utc
+            if user_doc.exists:
+                existing_exp = (user_doc.to_dict() or {}).get("proExpiry")
+                if isinstance(existing_exp, str) and existing_exp:
+                    try:
+                        existing_exp = datetime.fromisoformat(existing_exp.replace("Z", "+00:00"))
+                    except ValueError:
+                        existing_exp = None
+                if isinstance(existing_exp, datetime):
+                    exp_utc = existing_exp if existing_exp.tzinfo else existing_exp.replace(tzinfo=timezone.utc)
+                    if exp_utc > now_utc:
+                        base_expiry = exp_utc
+            new_expiry = base_expiry + relativedelta(months=months_to_add)
             update_data["isPro"] = True
             update_data["proExpiry"] = new_expiry
         if plan_tier:
@@ -194,6 +210,7 @@ def _apply_order_fulfillment_tx(db, order_id, payment_id, uid, pending_data):
 
 
 @payment_bp.route("/api/payment/create-order", methods=["POST"])
+@limiter.limit("15 per hour")
 def create_order():
     client, razorpay_key_id = _get_razorpay_client()
     if not client:
@@ -210,22 +227,22 @@ def create_order():
         delivery_address = data.get("delivery_address", "")
         user_email = (data.get("user_email") or "").lower()
 
-        # Optional/Required Firebase Auth Token Extraction
+        # Required Firebase Auth Token Extraction
         uid = None
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header.split(" ", 1)[1].strip()
             if token:
                 try:
-                    decoded = firebase_admin.auth.verify_id_token(token)
+                    decoded = firebase_admin.auth.verify_id_token(token, check_revoked=True)
                     uid = decoded.get("uid")
                     if not user_email:
                         user_email = (decoded.get("email") or "").lower()
                 except Exception:
                     uid = None
 
-        if order_type in ("credits", "subscription") and not uid:
-            return jsonify({"success": False, "error": "Authentication required to purchase plans or credits."}), 401
+        if order_type in ("credits", "subscription", "product", "cart") and not uid:
+            return jsonify({"success": False, "error": "Authentication required to create an order."}), 401
 
         calculated_amount = 0
         plan_months = 0
@@ -258,17 +275,28 @@ def create_order():
             plan_tier = plan_cfg["tier"]
 
         elif order_type in ("product", "cart"):
+            if not isinstance(items, list) or not (1 <= len(items) <= 25):
+                return jsonify({"success": False, "error": "Cart must contain between 1 and 25 items."}), 400
             db = firestore.client()
             for item in items:
-                item_id = item.get("id")
+                if not isinstance(item, dict):
+                    return jsonify({"success": False, "error": "Invalid cart item."}), 400
+                item_id = validate_doc_id(item.get("id"))
+                if not item_id:
+                    return jsonify({"success": False, "error": "Invalid product ID."}), 400
                 item_doc = db.collection("market_items").document(item_id).get()
                 if not item_doc.exists:
                     return jsonify({"success": False, "error": f"Product {item_id} not found"}), 404
-                qty = int(item.get("qty", 1))
-                if qty <= 0:
+                try:
+                    qty = int(item.get("qty", 1))
+                except (TypeError, ValueError):
                     return jsonify({"success": False, "error": f"Invalid quantity for product {item_id}"}), 400
-                real_price = item_doc.to_dict().get("price", 0)
+                if not (1 <= qty <= 50):
+                    return jsonify({"success": False, "error": f"Invalid quantity for product {item_id}"}), 400
+                real_price = item_doc.to_dict().get("price", 0) or 0
                 calculated_amount += real_price * qty
+            if calculated_amount <= 0:
+                return jsonify({"success": False, "error": "Order amount must be greater than zero."}), 400
         else:
             return jsonify({"success": False, "error": "Invalid order type"}), 400
 
@@ -301,6 +329,8 @@ def create_order():
 
         # HANDLE 100% DISCOUNTED ORDERS
         if calculated_amount <= 0:
+            if not uid:
+                return jsonify({"success": False, "error": "Authentication required for free order."}), 401
             free_order_id = f"FREE_{secrets.token_urlsafe(12)}"
             db = firestore.client()
             db.collection("pending_orders").document(free_order_id).set({
@@ -368,6 +398,7 @@ def create_order():
 
 @payment_bp.route("/api/payment/verify", methods=["POST"])
 @require_auth
+@limiter.limit("20 per hour")
 def verify_payment():
     client, _ = _get_razorpay_client()
     if not client:
@@ -375,13 +406,13 @@ def verify_payment():
 
     try:
         data = request.get_json(silent=True) or {}
-        razorpay_order_id = data.get("razorpay_order_id")
+        razorpay_order_id = validate_doc_id(data.get("razorpay_order_id"))
         razorpay_payment_id = data.get("razorpay_payment_id")
         razorpay_signature = data.get("razorpay_signature")
         uid = g.user_id
 
         if not razorpay_order_id or not razorpay_payment_id or not razorpay_signature:
-            return jsonify({"success": False, "error": "Missing payment verification data"}), 400
+            return jsonify({"success": False, "error": "Missing or invalid payment verification data"}), 400
 
         client.utility.verify_payment_signature({
             "razorpay_order_id": razorpay_order_id,
@@ -395,7 +426,7 @@ def verify_payment():
             return jsonify({"success": False, "error": "Order not found in pending state"}), 404
 
         pending_data = pending_doc.to_dict() or {}
-        if pending_data.get("uid") and pending_data.get("uid") != uid:
+        if not pending_data.get("uid") or pending_data.get("uid") != uid:
             return jsonify({"success": False, "error": "Unauthorized user for this order"}), 403
 
         already_processed = _apply_order_fulfillment_tx(
@@ -427,6 +458,7 @@ def verify_payment():
 
 @payment_bp.route("/api/payment/verify-free-order", methods=["POST"])
 @require_auth
+@limiter.limit("10 per hour")
 def verify_free_order():
     """
     Secure endpoint to process 100% discounted orders that bypassed Razorpay.
@@ -434,7 +466,7 @@ def verify_free_order():
     """
     try:
         data = request.get_json(silent=True) or {}
-        order_id = data.get("order_id")
+        order_id = validate_doc_id(data.get("order_id"))
         uid = g.user_id
 
         if not order_id or not str(order_id).startswith("FREE_"):
@@ -446,7 +478,7 @@ def verify_free_order():
             return jsonify({"success": False, "error": "Free order not found in pending state"}), 404
 
         pending_data = pending_doc.to_dict() or {}
-        if pending_data.get("uid") and pending_data.get("uid") != uid:
+        if not pending_data.get("uid") or pending_data.get("uid") != uid:
             return jsonify({"success": False, "error": "Unauthorized user for this order"}), 403
         if pending_data.get("amount") != 0:
             return jsonify({"success": False, "error": "This order requires payment"}), 400
@@ -499,8 +531,13 @@ def razorpay_webhook():
         return jsonify({"success": True, "ignored": event})
 
     payment_entity = (payload.get("payload") or {}).get("payment", {}).get("entity", {})
-    order_id = payment_entity.get("order_id")
+    payment_status = payment_entity.get("status")
+    if payment_status and payment_status != "captured":
+        return jsonify({"success": True, "ignored": f"status_{payment_status}"})
+
+    order_id = validate_doc_id(payment_entity.get("order_id"))
     payment_id = payment_entity.get("id")
+    paid_amount = payment_entity.get("amount")
     notes = payment_entity.get("notes") or {}
     if not order_id or not payment_id:
         return jsonify({"success": True, "ignored": "missing_ids"})
@@ -511,6 +548,9 @@ def razorpay_webhook():
     pending_doc = db.collection("pending_orders").document(order_id).get()
     if pending_doc.exists:
         pending_data = pending_doc.to_dict() or {}
+        if paid_amount is not None and int(paid_amount) != int(pending_data.get("amount", -1)):
+            print(f"[WARN] Webhook amount mismatch for order {order_id}: paid={paid_amount}, expected={pending_data.get('amount')}")
+            return jsonify({"success": False, "error": "Amount mismatch"}), 400
         uid = pending_data.get("uid") or notes.get("uid")
         if uid:
             _apply_order_fulfillment_tx(db, order_id, payment_id, uid, pending_data)
@@ -521,6 +561,9 @@ def razorpay_webhook():
     if market_doc.exists:
         from routes.saas_market_routes import fulfill_market_order_tx
         market_data = market_doc.to_dict() or {}
+        if paid_amount is not None and int(paid_amount) != int(market_data.get("amount", -1)):
+            print(f"[WARN] Webhook amount mismatch for market order {order_id}: paid={paid_amount}, expected={market_data.get('amount')}")
+            return jsonify({"success": False, "error": "Amount mismatch"}), 400
         uid = market_data.get("uid") or notes.get("uid")
         if uid:
             fulfill_market_order_tx(db, order_id, payment_id, uid, market_data)
