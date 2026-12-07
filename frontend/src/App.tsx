@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import OceanWave from './components/ui/OceanWave';
 import VaultHome from './pages/VaultHome';
 import SEOHead from './components/seo/SEOHead';
+import YCDeckShowcase from './components/pitchking/YCDeckShowcase';
 import { AuthProvider } from './context/AuthContext';
 import { usePageTracking } from './hooks/usePageTracking';
 
@@ -193,6 +194,8 @@ function PitchKingHome() {
           <OceanWave />
         </div>
       </div>
+
+      <YCDeckShowcase />
 
       <div id="faq" className="relative z-20 py-24 px-4 border-t border-teal-100/50">
         <div className="max-w-3xl mx-auto">

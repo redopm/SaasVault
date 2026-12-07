@@ -32,6 +32,7 @@ import type { Template } from '../templates';
 import EditorToolbar from '../components/ui/EditorToolbar';
 import { THEMES } from '../themes';
 import { API_URL } from '../utils/api';
+import { YC_SEED_MASTER_DECK, SAMPLE_INPUT_PRESETS } from '../data/ycSeedDeck';
 import toast from 'react-hot-toast';
 
 interface CloudDeckSummary {
@@ -213,145 +214,9 @@ export default function Generator() {
     }
   };
 
-  // ─── Hand-crafted YC-quality demo deck ─────────────────────────────────────
-  const SENTINEL_DECK = {
-    slides: [
-      {
-        type: 'title',
-        companyName: 'Sentinel',
-        tagline: 'The Autonomous Security Operations Center for the Enterprise.',
-        tag: 'AI · Cybersecurity',
-      },
-      {
-        type: 'split',
-        tag: 'THE PROBLEM',
-        title: 'Enterprise Security Teams Are Drowning',
-        content: 'Every analyst handles 4,000+ alerts/day. 97% are false positives. The real threats are invisible.',
-        items: [
-          '287 days — average time to detect a real breach (IBM, 2024)',
-          '$4.5M — average cost per breach for mid-market enterprises',
-          '35%/yr analyst churn due to burnout & alert fatigue',
-        ],
-        imageUrl: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80',
-      },
-      {
-        type: 'split',
-        tag: 'THE SOLUTION',
-        title: 'One AI. Zero Alert Fatigue.',
-        content:
-          'Sentinel is an autonomous AI co-pilot that triages, correlates, and resolves 95% of security alerts — without touching your existing stack.',
-        items: [
-          'Connects to any SIEM/SOAR in under 15 minutes',
-          'Trained on 200B+ real-world security events',
-          'Self-learning model — gets smarter with every alert',
-          'Full audit trail for SOC 2 & ISO 27001 compliance',
-        ],
-        imageUrl: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=800&q=80',
-      },
-      {
-        type: 'list',
-        tag: 'HOW IT WORKS',
-        title: 'From Chaos to Clarity in 4 Steps',
-        items: [
-          'Step 1: 1-click connector to your SIEM (Splunk, Microsoft Sentinel, CrowdStrike)',
-          'Step 2: AI ingests & classifies 100% of alerts in <2 seconds',
-          'Step 3: Real threats surface instantly; false positives auto-closed',
-          'Step 4: Weekly executive reports with ROI metrics & compliance docs',
-        ],
-      },
-      {
-        type: 'chart',
-        tag: 'MARKET OPPORTUNITY',
-        title: '$78B Security Ops Market',
-        content: 'Cloud security ops growing at 24% CAGR. AI-native platforms replacing legacy SIEM by 2027.',
-        chartType: 'horizontalBar',
-        data: [
-          { label: 'TAM — Global Cybersec Ops ($B)', value: 78 },
-          { label: 'SAM — Enterprise SOAR/SIEM ($B)', value: 14 },
-          { label: 'SOM — AI-native SOC ($B)', value: 1.2 },
-        ],
-      },
-      {
-        type: 'metrics',
-        tag: 'TRACTION',
-        title: '$285K MRR. Zero Churn.',
-        content: 'Growing 22% month-over-month with zero marketing spend.',
-        metrics: [
-          { label: 'MRR', value: '$285K', desc: '+22% MoM' },
-          { label: 'Clients', value: '43', desc: 'Fortune 1000' },
-          { label: 'Churn', value: '0%', desc: '12 months straight' },
-          { label: 'NPS', value: '78', desc: 'World-class' },
-        ],
-      },
-      {
-        type: 'chart',
-        tag: 'GROWTH',
-        title: 'MRR Trajectory',
-        content: 'Organic growth only. No paid marketing.',
-        chartType: 'line',
-        data: [
-          { label: 'Jan', value: 45 },
-          { label: 'Feb', value: 68 },
-          { label: 'Mar', value: 95 },
-          { label: 'Apr', value: 140 },
-          { label: 'May', value: 195 },
-          { label: 'Jun', value: 285 },
-        ],
-      },
-      {
-        type: 'metrics',
-        tag: 'BUSINESS MODEL',
-        title: 'Usage-Based SaaS with Land & Expand',
-        content: 'Customers start small and expand as alert volume grows.',
-        metrics: [
-          { label: 'Starter', value: '$2.5K', desc: '/mo · 50K alerts' },
-          { label: 'Growth', value: '$8.5K', desc: '/mo · 200K alerts' },
-          { label: 'Enterprise', value: '$25K+', desc: '/mo · unlimited' },
-          { label: 'LTV:CAC', value: '25:1', desc: 'Class-leading' },
-        ],
-      },
-      {
-        type: 'chart',
-        tag: 'COMPETITIVE LANDSCAPE',
-        title: 'We Win on What Matters Most',
-        content: 'Autonomous resolution rate — the single metric every CISO cares about.',
-        chartType: 'bar',
-        data: [
-          { label: 'Sentinel', value: 97 },
-          { label: 'CrowdStrike', value: 58 },
-          { label: 'Splunk', value: 45 },
-          { label: 'Manual SOC', value: 15 },
-        ],
-      },
-      {
-        type: 'list',
-        tag: 'THE TEAM',
-        title: "Built to Win by People Who've Done It",
-        items: [
-          'Arjun Mehta · CEO — Ex-Palo Alto Networks, led product division to $200M ARR',
-          'Sarah Chen · CTO — Ex-Google DeepMind, holds 3 AI security patents',
-          'Marcus Williams · VP Sales — Scaled Wiz EMEA from $0 → $15M ARR in 18 months',
-          'Advisor: Roelof Botha — Partner, Sequoia Capital (Zoom, YouTube, LinkedIn)',
-        ],
-      },
-      {
-        type: 'list',
-        tag: 'THE ASK',
-        title: 'Raising $5M Seed',
-        items: [
-          '60% Engineering — grow from 6 to 14 engineers',
-          '25% GTM & Sales — target Fortune 1000 pipeline',
-          '15% Operations — 24-month runway secured',
-          'Milestone: $2M ARR → Series A in 18 months',
-        ],
-      },
-    ],
-  };
-
-  const loadSampleData = () => {
-    setTextContent(
-      'We are building a SaaS for presentation design. Creating pitch decks is hard and takes days. We use AI to turn messy notes into Silicon Valley-standard slides in seconds. Market size is $10B. We already have 50 beta users and 10% WoW growth.'
-    );
+  // ─── Hand-crafted 12-slide YC Seed Standard deck ────────────────────────────
+  const YC_EXAMPLE_DECK = {
+    slides: YC_SEED_MASTER_DECK.slides.map(({ ycPartnerTip: _tip, ...rest }) => rest),
   };
 
   const fetchCloudDecks = useCallback(async () => {
@@ -722,14 +587,26 @@ export default function Generator() {
             </div>
 
             <div className="p-8 flex-1 overflow-y-auto">
-              <div className="mb-6 flex justify-between items-center">
-                <label className="text-sm font-bold text-slate-700 uppercase tracking-wide">Raw Input</label>
-                <button
-                  onClick={loadSampleData}
-                  className="text-xs text-primary font-bold hover:text-secondary transition-colors"
-                >
-                  Load Sample Data
-                </button>
+              <div className="mb-4">
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-sm font-bold text-slate-700 uppercase tracking-wide">Raw Input</label>
+                  <span className="text-[11px] font-bold text-slate-400">Load YC-style brief:</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_INPUT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setTextContent(preset.text);
+                        toast.success(`Loaded ${preset.label} brief!`);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[11px] font-bold text-teal-700 transition-colors"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {mode === 'dump' ? (
@@ -777,17 +654,17 @@ export default function Generator() {
                 <button
                   onClick={() => {
                     setCurrentDeckId(null);
-                    updateDeckData(SENTINEL_DECK);
+                    updateDeckData(YC_EXAMPLE_DECK);
                     setSelectedTheme('midnight_vc');
                     setSelectedFont('font-inter');
                     setViewMode('editor');
-                    toast.success('Loaded Sentinel — YC-Quality Demo Deck!');
+                    toast.success('Loaded TraceFlow — 12-Slide YC Seed Standard Deck!');
                   }}
                   className="w-full py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 border-2 border-violet-500/40 hover:border-violet-500 transition-all"
                   style={{ background: 'linear-gradient(135deg, #1e1b4b, #2d1b69)', color: '#c4b5fd' }}
                 >
                   <Target size={16} />
-                  See a YC-Quality Example Deck
+                  Inspect 12-Slide YC Seed Sample Deck
                 </button>
 
                 <button
