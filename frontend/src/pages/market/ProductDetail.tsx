@@ -27,6 +27,9 @@ import {
   Clock,
   Play,
   Crown,
+  Bot,
+  Workflow,
+  ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import VaultNavbar from '../../components/vault/VaultNavbar';
@@ -69,6 +72,12 @@ const getIcon = (id: string) => {
       return <TrendingUp size={42} className="text-emerald-400" />;
     case 'saas_email_automation_kit':
       return <Mail size={42} className="text-indigo-400" />;
+    case 'ai_rag_saas_boilerplate':
+      return <Bot size={42} className="text-violet-400" />;
+    case 'n8n_ai_automation_pack':
+      return <Workflow size={42} className="text-rose-400" />;
+    case 'vibe_coding_rules_pack':
+      return <ShieldCheck size={42} className="text-cyan-400" />;
     case 'all_access_mega_bundle':
       return <Crown size={42} className="text-amber-400" />;
     case 'ux_audit_checklist':
@@ -468,7 +477,7 @@ export default function ProductDetail() {
                       to="/market"
                       className="w-full flex items-center justify-center gap-2 py-4 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-all border border-white/20"
                     >
-                      Explore All 15 Unlocked Kits <ArrowRight size={18} />
+                      Explore All 18 Unlocked Kits <ArrowRight size={18} />
                     </Link>
                   ) : (
                     <button

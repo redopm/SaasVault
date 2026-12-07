@@ -21,6 +21,9 @@ import {
   Layers,
   TrendingUp,
   Mail,
+  Bot,
+  Workflow,
+  ShieldCheck,
 } from 'lucide-react';
 import SEOHead from '../components/seo/SEOHead';
 import PricingSection from '../components/vault/PricingSection';
@@ -175,6 +178,42 @@ const tools = [
     price: 999,
     productId: 'saas_email_automation_kit',
   },
+  {
+    id: 14,
+    title: 'AI Agent & RAG SaaS Starter',
+    description: 'FastAPI + pgvector HNSW + SSE citation streaming + atomic credit ledger & HMAC webhooks.',
+    icon: <Bot size={28} className="text-violet-400" />,
+    link: '/product/ai_rag_saas_boilerplate',
+    type: 'AI Codebase',
+    color: 'from-violet-400 to-fuchsia-500',
+    isComingSoon: false,
+    price: 1999,
+    productId: 'ai_rag_saas_boilerplate',
+  },
+  {
+    id: 15,
+    title: '25+ n8n AI Workflows Pack',
+    description: 'Importable .json workflows for Lead Enrichment, GST Billing, Dunning, AI Support & DevOps.',
+    icon: <Workflow size={28} className="text-rose-400" />,
+    link: '/product/n8n_ai_automation_pack',
+    type: 'Automation Kit',
+    color: 'from-rose-400 to-orange-500',
+    isComingSoon: false,
+    price: 999,
+    productId: 'n8n_ai_automation_pack',
+  },
+  {
+    id: 16,
+    title: 'Vibe-Coding & Security Rules Pack',
+    description: '.cursorrules, CLAUDE.md, OWASP 60-pt audit, CI YAML & Python secret scanner + Configurator.',
+    icon: <ShieldCheck size={28} className="text-cyan-400" />,
+    link: '/product/vibe_coding_rules_pack',
+    type: 'Security Kit',
+    color: 'from-cyan-400 to-teal-500',
+    isComingSoon: false,
+    price: 499,
+    productId: 'vibe_coding_rules_pack',
+  },
 ];
 
 export default function VaultHome() {
@@ -284,7 +323,7 @@ export default function VaultHome() {
             to="/product/all_access_mega_bundle"
             className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg hover:brightness-110 transition-all"
           >
-            All-Access Bundle (All 15 Kits · ₹2,999)
+            All-Access Bundle (All 18 Kits · ₹2,999)
           </Link>
         </div>
 

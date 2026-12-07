@@ -76,6 +76,42 @@ const DEMOS: Record<string, DemoConfig> = {
     productPriceInr: 1999,
     keywords: 'React Flask SaaS Boilerplate, Razorpay SaaS Starter Code, Full Stack SaaS Template',
   },
+  'ai-rag-workspace': {
+    id: 'ai-rag-workspace',
+    title: 'AI Agent & RAG SaaS Workspace Sandbox (pgvector + SSE)',
+    shortLabel: 'AI RAG Sandbox',
+    description:
+      'Test live SSE token streaming, hybrid pgvector HNSW retrieval citations, and atomic credit deduction in your browser.',
+    iframeSrc: '/demos/ai-rag-workspace.html',
+    productId: 'ai_rag_saas_boilerplate',
+    productName: 'AI Agent & RAG SaaS Starter (FastAPI + pgvector + SSE)',
+    productPriceInr: 1999,
+    keywords: 'FastAPI pgvector RAG Boilerplate, AI SaaS Streaming Chat Starter, Grounded Citations RAG',
+  },
+  'n8n-workflows': {
+    id: 'n8n-workflows',
+    title: '25+ n8n AI Automation Workflows Interactive Explorer',
+    shortLabel: '25 n8n Flows',
+    description:
+      'Filter, inspect pipeline nodes, and preview all 25 directly importable n8n .json blueprints across Sales, Billing, Support & DevOps.',
+    iframeSrc: '/demos/n8n-workflows.html',
+    productId: 'n8n_ai_automation_pack',
+    productName: '25+ n8n AI Automation Workflows (.json Pack)',
+    productPriceInr: 999,
+    keywords: 'n8n AI Workflow Templates, n8n SaaS Automation JSON, n8n Billing Slack CRM Workflows',
+  },
+  'vibe-coding-rules': {
+    id: 'vibe-coding-rules',
+    title: 'Production Vibe-Coding & AI Security Rules Configurator',
+    shortLabel: 'Vibe Rules',
+    description:
+      'Configure .cursorrules, CLAUDE.md, OWASP auth & HMAC billing guardrails live for Next.js, React+Flask, or FastAPI+pgvector.',
+    iframeSrc: '/demos/vibe-coding-rules.html',
+    productId: 'vibe_coding_rules_pack',
+    productName: 'Production Vibe-Coding & AI Security Rules Pack',
+    productPriceInr: 499,
+    keywords: 'Cursorrules SaaS Production, CLAUDE.md Best Practices, Vibe Coding Security Checklist',
+  },
 };
 
 export default function LiveDemoPage() {
@@ -130,7 +166,7 @@ export default function LiveDemoPage() {
               to="/product/all_access_mega_bundle"
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 hover:brightness-110 transition-all"
             >
-              <Sparkles size={14} /> All 15 Kits Bundle (₹2,999)
+              <Sparkles size={14} /> All 18 Kits Bundle (₹2,999)
             </Link>
           </div>
         </div>

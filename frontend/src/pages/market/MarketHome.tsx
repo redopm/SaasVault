@@ -23,6 +23,9 @@ import {
   Clock,
   Play,
   Crown,
+  Workflow,
+  ShieldCheck,
+  Bot,
 } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import SEOHead from '../../components/seo/SEOHead';
@@ -148,6 +151,29 @@ const PRODUCT_CONFIG: Record<
     accent: 'from-yellow-500/10 to-transparent border-white/10',
     glow: 'bg-yellow-500/10',
     badge: 'text-yellow-300 bg-yellow-500/20',
+  },
+  ai_rag_saas_boilerplate: {
+    icon: <Bot size={28} strokeWidth={2.5} className="text-violet-400" />,
+    accent:
+      'from-violet-500/25 via-fuchsia-500/15 to-transparent border-violet-500/40 hover:border-violet-400/70 hover:shadow-[0_0_50px_rgba(139,92,246,0.25)]',
+    glow: 'bg-violet-500/15',
+    badge: 'text-violet-200 bg-violet-500/25 border border-violet-400/50',
+    featured: true,
+  },
+  n8n_ai_automation_pack: {
+    icon: <Workflow size={28} strokeWidth={2.5} className="text-rose-400" />,
+    accent:
+      'from-rose-500/25 via-orange-500/10 to-transparent border-rose-500/35 hover:border-rose-400/65 hover:shadow-[0_0_50px_rgba(244,63,94,0.22)]',
+    glow: 'bg-rose-500/15',
+    badge: 'text-rose-200 bg-rose-500/25 border border-rose-400/50',
+    featured: true,
+  },
+  vibe_coding_rules_pack: {
+    icon: <ShieldCheck size={28} strokeWidth={2.5} className="text-cyan-400" />,
+    accent:
+      'from-cyan-500/20 via-teal-500/10 to-transparent border-cyan-500/30 hover:border-cyan-400/60 hover:shadow-[0_0_50px_rgba(6,182,212,0.2)]',
+    glow: 'bg-cyan-500/15',
+    badge: 'text-cyan-300 bg-cyan-500/20 border border-cyan-400/40',
   },
 };
 
@@ -291,10 +317,11 @@ export default function MarketHome() {
             <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
               <span className="text-slate-500 font-bold uppercase tracking-wider">Free Demos:</span>
               {[
+                ['/demo/ai-rag-workspace', 'AI RAG Sandbox'],
+                ['/demo/n8n-workflows', '25 n8n Flows'],
                 ['/demo/financial-simulator', 'Runway Simulator'],
                 ['/demo/gst-invoice', '18% GST Invoice'],
-                ['/demo/agency-portal', 'Client Portal'],
-                ['/demo/email-gallery', '16-Email Gallery'],
+                ['/demo/vibe-coding-rules', 'Vibe Rules'],
               ].map(([href, lbl]) => (
                 <Link
                   key={href}
@@ -330,14 +357,14 @@ export default function MarketHome() {
           <div className="mb-10 rounded-3xl bg-gradient-to-r from-amber-500/15 via-teal-500/10 to-indigo-500/15 border border-amber-400/35 p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-2xl">
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black uppercase tracking-wider">
-                <Crown size={13} /> Best Value · Save 74% vs Buying Individually
+                <Crown size={13} /> Best Value · Save 80% vs Buying Individually
               </div>
               <h2 className="text-2xl md:text-3xl font-black text-white">{bundleProduct.name}</h2>
               <p className="text-slate-300 text-sm leading-relaxed">{bundleProduct.description}</p>
             </div>
             <div className="flex flex-wrap items-center gap-4 shrink-0">
               <div className="text-right">
-                <p className="text-xs text-slate-400 line-through">{formatPrice(11485, currency)} value</p>
+                <p className="text-xs text-slate-400 line-through">{formatPrice(14982, currency)} value</p>
                 <p className="text-4xl font-black text-amber-300">{formatPrice(bundleProduct.price_inr, currency)}</p>
               </div>
               <Link

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Agent & RAG SaaS Boilerplate — Live Streaming & Citation Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex">
+  <aside class="w-72 border-r border-slate-800 bg-slate-900/90 p-5 flex flex-col justify-between">
+    <div class="space-y-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest text-violet-400">FastAPI + pgvector + SSE</span>
+        <h1 class="text-lg font-black text-white">RAG Agent Starter Kit</h1>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+        <p class="text-[11px] text-slate-400 uppercase font-bold mb-2">Indexed Knowledge Sources</p>
+        <ul class="space-y-2 text-xs">
+          <li class="flex justify-between"><span>SaaS_Billing_Security.pdf</span><span class="text-emerald-400 font-mono">14 chunks</span></li>
+          <li class="flex justify-between"><span>PgVector_HNSW_Spec.md</span><span class="text-emerald-400 font-mono">9 chunks</span></li>
+          <li class="flex justify-between"><span>Prompt_Injection_Rules.txt</span><span class="text-emerald-400 font-mono">6 chunks</span></li>
+        </ul>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-violet-500/10 border border-violet-500/30">
+        <p class="text-xs text-violet-300 font-bold">Atomic Credit Ledger</p>
+        <p class="text-2xl font-black text-white mt-1" id="creditCount">1,480 Credits</p>
+        <p class="text-[11px] text-slate-400 mt-1">Auto-refunded on stream abort</p>
+      </div>
+    </div>
+    <div class="text-[11px] text-slate-500 font-mono">pytest: 3/3 passed · pgvector 1536d HNSW</div>
+  </aside>
+  <main class="flex-1 p-6 md:p-8 flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-black text-white">Grounded SSE Token Streaming + Inline Citations</h2>
+        <p class="text-xs text-slate-400">Test hybrid cosine retrieval + citation chips + credit deduction live in your browser.</p>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">HMAC Webhook Verified ✓</span>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button onclick="runQuery(0)" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-violet-300">Ask: How does HNSW + Hybrid Search scale?</button>
+      <button onclick="runQuery(1)" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-teal-300">Ask: How does atomic credit billing prevent double charges?</button>
+    </div>
+
+    <div class="flex-1 bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between gap-5">
+      <div class="space-y-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Streamed Assistant Response</div>
+        <div id="answerBox" class="text-sm leading-relaxed text-slate-100 bg-slate-950 border border-slate-800 rounded-2xl p-5 min-h-[140px]"></div>
+      </div>
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-violet-400 mb-2">Grounded Citations Retrieved</div>
+        <div id="citeGrid" class="grid md:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const SAMPLES = [
+      {
+        q: "How does pgvector HNSW hybrid search work?",
+        a: "HybridVectorStore combines PostgreSQL pgvector HNSW cosine distance (72% weight, idx_chunks_hnsw with m=16, ef_construction=64) with exact keyword overlap reranking (28% weight) [1]. Chunks are sliced at 320 tokens with 48-token overlap and SHA-256 deduplicated before embedding [2].",
+        cites: [
+          { idx: 1, title: "PgVector_HNSW_Spec.md", page: 2, score: "0.941", txt: "HNSW index on embedding vector_cosine_ops delivers sub-15ms retrieval at 1M+ chunks." },
+          { idx: 2, title: "SaaS_Billing_Security.pdf", page: 1, score: "0.887", txt: "Recursive chunker deduplicates identical blocks via SHA-256 digest before storage." }
+        ]
+      },
+      {
+        q: "How does atomic credit billing prevent double charges?",
+        a: "Every query runs SELECT FOR UPDATE (deduct_atomic) before opening the SSE stream, guaranteeing credits never go negative [1]. Incoming Razorpay/Stripe webhooks verify HMAC-SHA256 digests with constant-time compare_digest and record payment_id in processed_webhooks for strict idempotency [2].",
+        cites: [
+          { idx: 1, title: "SaaS_Billing_Security.pdf", page: 4, score: "0.962", txt: "credit_ledger enforces CHECK (balance >= 0) with transactional rollback on stream failure." },
+          { idx: 2, title: "Prompt_Injection_Rules.txt", page: 3, score: "0.895", txt: "processed_webhooks primary key prevents replay credits even under concurrent retries." }
+        ]
+      }
+    ];
+    let credits = 1480, timer = null;
+    function runQuery(i) {
+      if (timer) clearInterval(timer);
+      const s = SAMPLES[i];
+      credits = Math.max(0, credits - 2);
+      creditCount.textContent = credits.toLocaleString() + " Credits";
+      answerBox.textContent = "";
+      citeGrid.innerHTML = s.cites.map(c => `<div class="p-3.5 rounded-xl bg-slate-950 border border-violet-500/25 text-xs"><div class="flex justify-between font-bold text-violet-300 mb-1"><span>[${c.idx}] ${c.title} (p.${c.page})</span><span>score ${c.score}</span></div><p class="text-slate-400">${c.txt}</p></div>`).join("");
+      const words = s.a.split(" ");
+      let w = 0;
+      timer = setInterval(() => {
+        if (w >= words.length) { clearInterval(timer); return; }
+        answerBox.textContent += (w ? " " : "") + words[w++];
+      }, 28);
+    }
+    runQuery(0);
+  </script>
+</body>
+</html>

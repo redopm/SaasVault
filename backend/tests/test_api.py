@@ -545,15 +545,21 @@ def test_market_products_enriched_metadata(client):
     data = r.get_json()
     assert data["success"] is True
     products = data["products"]
-    assert len(products) == 16
+    assert len(products) == 19
     live_products = [p for p in products.values() if not p.get("isComingSoon")]
-    assert len(live_products) == 16
+    assert len(live_products) == 19
     assert products["landing_kit_saas"]["price_inr"] == 499
+    assert products["vibe_coding_rules_pack"]["price_inr"] == 499
+    assert products["n8n_ai_automation_pack"]["price_inr"] == 999
     assert products["agency_onboarding_kit"]["price_inr"] == 999
     assert products["fullstack_saas_boilerplate"]["price_inr"] == 1999
+    assert products["ai_rag_saas_boilerplate"]["price_inr"] == 1999
     assert products["all_access_mega_bundle"]["price_inr"] == 2999
     assert products["all_access_mega_bundle"]["is_bundle"] is True
     assert products["saas_financial_model_kit"]["demo_url"] == "/demo/financial-simulator"
+    assert products["ai_rag_saas_boilerplate"]["demo_url"] == "/demo/ai-rag-workspace"
+    assert products["n8n_ai_automation_pack"]["demo_url"] == "/demo/n8n-workflows"
+    assert products["vibe_coding_rules_pack"]["demo_url"] == "/demo/vibe-coding-rules"
     for prod in live_products:
         assert prod.get("preview_image", "").startswith("/previews/")
         assert prod.get("file_size_label")
