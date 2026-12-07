@@ -21,6 +21,10 @@ import {
   FileCode2,
   Maximize2,
   X,
+  Layers,
+  TrendingUp,
+  Mail,
+  Clock,
 } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import AuthModal from '../../components/auth/AuthModal';
@@ -35,6 +39,8 @@ interface Product {
   name: string;
   description: string;
   price_inr: number;
+  category?: string;
+  hours_saved?: string;
   features: string[];
   tech_stack?: string[];
   file_size_label?: string;
@@ -51,6 +57,12 @@ const getIcon = (id: string) => {
       return <Layout size={42} className="text-purple-400" />;
     case 'agency_onboarding_kit':
       return <Briefcase size={42} className="text-amber-400" />;
+    case 'fullstack_saas_boilerplate':
+      return <Layers size={42} className="text-teal-400" />;
+    case 'saas_financial_model_kit':
+      return <TrendingUp size={42} className="text-emerald-400" />;
+    case 'saas_email_automation_kit':
+      return <Mail size={42} className="text-indigo-400" />;
     case 'ux_audit_checklist':
       return <CheckSquare size={42} className="text-green-400" />;
     case 'ai_prompt_vault':
@@ -297,6 +309,11 @@ export default function ProductDetail() {
                     <span className="text-xs font-bold tracking-widest text-teal-400 uppercase bg-teal-500/10 px-3 py-1 rounded-full border border-teal-500/20">
                       {product.file_size_label || 'Digital Product'}
                     </span>
+                    {product.hours_saved && (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/25">
+                        <Clock size={12} /> {product.hours_saved}
+                      </span>
+                    )}
                     {(product.tech_stack || []).map((t, i) => (
                       <span
                         key={i}
@@ -380,6 +397,17 @@ export default function ProductDetail() {
                 <div className="text-5xl font-black text-white tracking-tighter">₹{product.price_inr}</div>
                 <p className="text-sm text-slate-400 mt-2">One-time payment. Lifetime commercial use.</p>
               </div>
+
+              {!product.isComingSoon && (
+                <div className="mb-6 p-4 rounded-2xl bg-teal-500/10 border border-teal-500/20">
+                  <p className="text-xs font-black uppercase tracking-wider text-teal-300 mb-1">
+                    Why Founders Buy This Kit
+                  </p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {product.hours_saved ? `${product.hours_saved} — ` : ''}multi-file production source, verified manifest, and ready-to-deploy structure you won&apos;t waste weekends wiring from raw AI prompts.
+                  </p>
+                </div>
+              )}
 
               {alreadyPurchased ? (
                 <div className="space-y-4">

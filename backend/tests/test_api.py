@@ -545,12 +545,14 @@ def test_market_products_enriched_metadata(client):
     data = r.get_json()
     assert data["success"] is True
     products = data["products"]
-    assert len(products) == 12
+    assert len(products) == 15
     live_products = [p for p in products.values() if not p.get("isComingSoon")]
-    assert len(live_products) == 11
+    assert len(live_products) == 15
     for prod in live_products:
         assert prod.get("preview_image", "").startswith("/previews/")
         assert prod.get("file_size_label")
+        assert prod.get("category")
+        assert prod.get("hours_saved")
         assert isinstance(prod.get("tech_stack"), list) and len(prod["tech_stack"]) > 0
         assert isinstance(prod.get("zip_contents"), list) and len(prod["zip_contents"]) > 0
 

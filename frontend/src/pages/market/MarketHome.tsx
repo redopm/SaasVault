@@ -17,6 +17,10 @@ import {
   Activity,
   Bitcoin,
   Smartphone,
+  Layers,
+  TrendingUp,
+  Mail,
+  Clock,
 } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
 import SEOHead from '../../components/seo/SEOHead';
@@ -28,6 +32,8 @@ interface Product {
   name: string;
   description: string;
   price_inr: number;
+  category?: string;
+  hours_saved?: string;
   features: string[];
   tech_stack?: string[];
   file_size_label?: string;
@@ -56,9 +62,33 @@ const PRODUCT_CONFIG: Record<
   },
   agency_onboarding_kit: {
     icon: <Briefcase size={28} strokeWidth={2.5} className="text-amber-400" />,
-    accent: 'from-amber-500/10 to-transparent border-white/10',
-    glow: 'bg-amber-500/10',
-    badge: 'text-amber-300 bg-amber-500/20',
+    accent:
+      'from-amber-500/20 via-orange-500/10 to-transparent border-amber-500/30 hover:border-amber-500/60 hover:shadow-[0_0_50px_rgba(245,158,11,0.2)]',
+    glow: 'bg-amber-500/15',
+    badge: 'text-amber-300 bg-amber-500/20 border border-amber-500/40',
+  },
+  fullstack_saas_boilerplate: {
+    icon: <Layers size={28} strokeWidth={2.5} className="text-teal-400" />,
+    accent:
+      'from-teal-500/25 via-cyan-500/15 to-transparent border-teal-500/40 hover:border-teal-400/70 hover:shadow-[0_0_50px_rgba(20,184,166,0.25)]',
+    glow: 'bg-teal-500/15',
+    badge: 'text-teal-200 bg-teal-500/25 border border-teal-400/50',
+    featured: true,
+  },
+  saas_financial_model_kit: {
+    icon: <TrendingUp size={28} strokeWidth={2.5} className="text-emerald-400" />,
+    accent:
+      'from-emerald-500/25 via-teal-500/10 to-transparent border-emerald-500/35 hover:border-emerald-400/65 hover:shadow-[0_0_50px_rgba(16,185,129,0.22)]',
+    glow: 'bg-emerald-500/15',
+    badge: 'text-emerald-200 bg-emerald-500/25 border border-emerald-400/50',
+    featured: true,
+  },
+  saas_email_automation_kit: {
+    icon: <Mail size={28} strokeWidth={2.5} className="text-indigo-400" />,
+    accent:
+      'from-indigo-500/20 via-blue-500/10 to-transparent border-indigo-500/30 hover:border-indigo-400/60 hover:shadow-[0_0_50px_rgba(99,102,241,0.2)]',
+    glow: 'bg-indigo-500/15',
+    badge: 'text-indigo-300 bg-indigo-500/20 border border-indigo-400/40',
   },
   ux_audit_checklist: {
     icon: <CheckSquare size={28} strokeWidth={2.5} className="text-emerald-400" />,
@@ -125,9 +155,18 @@ const getConfig = (id: string) =>
     featured: false,
   };
 
+const CATEGORY_TABS = [
+  { id: 'all', label: 'All Kits' },
+  { id: 'boilerplates_ui', label: 'Boilerplates & UI' },
+  { id: 'finance_email', label: 'Finance & Email' },
+  { id: 'agency_ops', label: 'Agency & Ops' },
+  { id: 'landing_kits', label: 'Landing Kits' },
+];
+
 export default function MarketHome() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   useEffect(() => {
     fetchProducts();
@@ -157,6 +196,10 @@ export default function MarketHome() {
   };
 
   const liveCount = products.filter((p) => !p.isComingSoon).length;
+  const filteredProducts =
+    selectedCategory === 'all'
+      ? products
+      : products.filter((p) => p.category === selectedCategory);
 
   return (
     <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-teal-500/30 pb-24">
@@ -211,10 +254,28 @@ export default function MarketHome() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed"
+            className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-8"
           >
             Inspect live previews, source file manifests, and ship your SaaS in hours instead of weeks.
           </motion.p>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSelectedCategory(tab.id)}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${
+                  selectedCategory === tab.id
+                    ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-slate-950 border-teal-400 shadow-lg shadow-teal-500/20'
+                    : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
@@ -224,7 +285,7 @@ export default function MarketHome() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-            {products.map((product, i) => {
+            {filteredProducts.map((product, i) => {
               const cfg = getConfig(product.id);
               return (
                 <motion.div
@@ -269,10 +330,15 @@ export default function MarketHome() {
                       )}
 
                       <div className="p-7 flex flex-col flex-1">
-                        <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center justify-between gap-2 mb-3">
                           <span className="text-[10px] font-black tracking-[0.15em] text-slate-400 uppercase">
                             {product.file_size_label || 'Digital Product'}
                           </span>
+                          {product.hours_saved && !product.isComingSoon && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold text-teal-300 bg-teal-500/10 border border-teal-500/20 rounded-full">
+                              <Clock size={10} /> {product.hours_saved}
+                            </span>
+                          )}
                           {product.isComingSoon && (
                             <span className="px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300 bg-amber-500/20 border border-amber-500/30 rounded-full">
                               Coming Soon

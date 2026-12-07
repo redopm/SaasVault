@@ -18,6 +18,9 @@ import {
   XCircle,
   ArrowRight,
   Cpu,
+  Layers,
+  TrendingUp,
+  Mail,
 } from 'lucide-react';
 import SEOHead from '../components/seo/SEOHead';
 import PricingSection from '../components/vault/PricingSection';
@@ -62,13 +65,13 @@ const tools = [
   },
   {
     id: 4,
-    title: 'Agency Onboarding Kit',
-    description: 'Notion workspace duplicate for freelance and agency client onboarding.',
+    title: 'Agency Onboarding & Client Portal Kit',
+    description: 'Deployable Client Portal web app, interactive 18% GST invoice builder, Notion CRM CSVs & MSA/SOW contracts.',
     icon: <Briefcase size={28} className="text-amber-400" />,
     link: '/product/agency_onboarding_kit',
-    type: 'Notion Kit',
+    type: 'Agency Kit',
     color: 'from-amber-400 to-orange-500',
-    isComingSoon: true,
+    isComingSoon: false,
     price: 999,
     productId: 'agency_onboarding_kit',
   },
@@ -136,12 +139,48 @@ const tools = [
     color: 'from-orange-400 to-red-500',
     isComingSoon: false,
   },
+  {
+    id: 11,
+    title: 'Full-Stack SaaS Boilerplate',
+    description: 'React 19 + Flask starter wired with Auth, Razorpay HMAC webhooks, SMTP receipts, Pytest & Docker.',
+    icon: <Layers size={28} className="text-teal-400" />,
+    link: '/product/fullstack_saas_boilerplate',
+    type: 'Codebase Kit',
+    color: 'from-teal-400 to-cyan-500',
+    isComingSoon: false,
+    price: 999,
+    productId: 'fullstack_saas_boilerplate',
+  },
+  {
+    id: 12,
+    title: 'SaaS 36M Financial Model & Data Room',
+    description: 'Live formula-linked Excel (.xlsx) P&L + SAFE Cap Table workbooks & interactive Runway Simulator.',
+    icon: <TrendingUp size={28} className="text-emerald-400" />,
+    link: '/product/saas_financial_model_kit',
+    type: 'Finance Kit',
+    color: 'from-emerald-400 to-teal-500',
+    isComingSoon: false,
+    price: 999,
+    productId: 'saas_financial_model_kit',
+  },
+  {
+    id: 13,
+    title: 'SaaS Lifecycle Email Pack (16 Emails)',
+    description: '16 Gmail/Outlook-safe inline-CSS HTML emails for Auth, Billing, Dunning & Retention + Gallery.',
+    icon: <Mail size={28} className="text-indigo-400" />,
+    link: '/product/saas_email_automation_kit',
+    type: 'Email Kit',
+    color: 'from-indigo-400 to-blue-500',
+    isComingSoon: false,
+    price: 999,
+    productId: 'saas_email_automation_kit',
+  },
 ];
 
 export default function VaultHome() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [showcaseTab, setShowcaseTab] = useState<'landing' | 'ui' | 'arch'>('landing');
+  const [showcaseTab, setShowcaseTab] = useState<'boilerplate' | 'finance' | 'landing' | 'arch'>('boilerplate');
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -277,6 +316,28 @@ export default function VaultHome() {
             <div className="flex flex-wrap gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-white/10">
               <button
                 type="button"
+                onClick={() => setShowcaseTab('boilerplate')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  showcaseTab === 'boilerplate'
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Full-Stack Boilerplate
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('finance')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  showcaseTab === 'finance'
+                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                36M Financial Model
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowcaseTab('landing')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                   showcaseTab === 'landing'
@@ -285,17 +346,6 @@ export default function VaultHome() {
                 }`}
               >
                 SaaS Landing Kits
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowcaseTab('ui')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  showcaseTab === 'ui'
-                    ? 'bg-gradient-to-r from-teal-500 to-blue-500 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                React & Tailwind UI
               </button>
               <button
                 type="button"
@@ -310,6 +360,74 @@ export default function VaultHome() {
               </button>
             </div>
           </div>
+
+          {showcaseTab === 'boilerplate' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                <img
+                  src="/previews/fullstack_saas_boilerplate.png"
+                  alt="Full-Stack SaaS Boilerplate live preview"
+                  className="w-full h-auto object-cover"
+                />
+              </div>
+              <div className="lg:col-span-5 space-y-5">
+                <h3 className="text-2xl font-bold text-white">Production React 19 + Flask + Razorpay Starter</h3>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Save 40+ engineering hours. Clone a complete 23-file repository with AuthContext, Razorpay checkout hook, idempotent HMAC webhook verification, SMTP receipt mailer, Pytest & Docker/Nginx.
+                </p>
+                <ul className="space-y-2.5 text-sm text-slate-300">
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    End-to-end payment + webhook signature security wired out of box
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Includes Dockerfile, Nginx config & Systemd service unit
+                  </li>
+                </ul>
+                <Link
+                  to="/product/fullstack_saas_boilerplate"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
+                >
+                  Inspect 23-File Boilerplate <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {showcaseTab === 'finance' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
+                <img
+                  src="/previews/saas_financial_model_kit.png"
+                  alt="SaaS 36M Financial Model and Runway Simulator preview"
+                  className="w-full h-auto object-cover"
+                />
+              </div>
+              <div className="lg:col-span-5 space-y-5">
+                <h3 className="text-2xl font-bold text-white">Formula-Linked Excel (.xlsx) & Investor Simulator</h3>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Includes genuine multi-sheet `.xlsx` 36-Month P&amp;L and SAFE Cap Table workbooks alongside an interactive browser Runway Simulator and 45-item Seed Data Room checklist.
+                </p>
+                <ul className="space-y-2.5 text-sm text-slate-300">
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    Auto-calculated LTV:CAC, Payback Months, ARR & Cash Runway
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
+                    1-click CSV export + investor board summary PDF print
+                  </li>
+                </ul>
+                <Link
+                  to="/product/saas_financial_model_kit"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
+                >
+                  Inspect Financial Model Kit <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+          )}
 
           {showcaseTab === 'landing' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -340,40 +458,6 @@ export default function VaultHome() {
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
                 >
                   Inspect SaaS Landing Kit <ArrowRight size={16} />
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {showcaseTab === 'ui' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-white/10 bg-slate-900 shadow-2xl">
-                <img
-                  src="/previews/ecommerce_ui_kit.png"
-                  alt="E-Commerce & SaaS UI Kit preview"
-                  className="w-full h-auto object-cover"
-                />
-              </div>
-              <div className="lg:col-span-5 space-y-5">
-                <h3 className="text-2xl font-bold text-white">Full React + Vite + TypeScript UI Codebases</h3>
-                <p className="text-slate-300 text-sm leading-relaxed">
-                  Real multi-file production repositories — complete with routing, reusable components, cart/dashboard layouts, and Tailwind styling you can inspect in the file manifest before buying.
-                </p>
-                <ul className="space-y-2.5 text-sm text-slate-300">
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
-                    Instant ZIP delivery + verified archive tree preview
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
-                    Commercial license for unlimited client & SaaS projects
-                  </li>
-                </ul>
-                <Link
-                  to="/market"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-200 transition-colors"
-                >
-                  Browse Full Marketplace <ArrowRight size={16} />
                 </Link>
               </div>
             </div>
