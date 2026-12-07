@@ -30,6 +30,7 @@ import {
   Bot,
   Workflow,
   ShieldCheck,
+  Download,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import VaultNavbar from '../../components/vault/VaultNavbar';
@@ -510,6 +511,15 @@ export default function ProductDetail() {
               )}
 
               <TrustSeals />
+
+              <a
+                href="/samples/SaasVault_Free_Starter_Sample.zip"
+                download="SaasVault_Free_Starter_Sample.zip"
+                className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-300 hover:text-white transition-all"
+              >
+                <Download size={14} className="text-teal-400" />
+                Inspect Quality First: Free Sample .ZIP
+              </a>
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Lightbulb, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Download, Lightbulb, Sparkles } from 'lucide-react';
 import GenericSlideRenderer from '../slides/GenericSlideRenderer';
 import { THEMES } from '../../themes';
 import { YC_SEED_MASTER_DECK } from '../../data/ycSeedDeck';
@@ -130,6 +130,13 @@ export default function YCDeckShowcase() {
             >
               Next <ArrowRight size={14} />
             </button>
+            <a
+              href="/samples/TraceFlow_YC_Seed_Deck.pptx"
+              download="TraceFlow_YC_Seed_Deck.pptx"
+              className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-all"
+            >
+              <Download size={14} /> Free .PPTX Sample
+            </a>
             <button
               type="button"
               onClick={handleCloneDeck}

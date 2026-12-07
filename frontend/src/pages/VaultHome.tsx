@@ -24,6 +24,7 @@ import {
   Bot,
   Workflow,
   ShieldCheck,
+  Download,
 } from 'lucide-react';
 import SEOHead from '../components/seo/SEOHead';
 import PricingSection from '../components/vault/PricingSection';
@@ -57,7 +58,7 @@ const tools = [
   {
     id: 3,
     title: 'SaaS Dashboard UI Kit',
-    description: 'Premium Figma files & Tailwind components for SaaS dashboards.',
+    description: 'Production React, TypeScript & Tailwind v4 admin & analytics dashboard templates.',
     icon: <Layout size={28} className="text-purple-400" />,
     link: '/product/saas_dashboard_ui_kit',
     type: 'UI Kit',
@@ -101,10 +102,10 @@ const tools = [
   {
     id: 7,
     title: 'SaaS UX/UI Conversion Audit Checklist',
-    description: 'A high-value PDF and Notion Checklist to audit your landing page conversion rates.',
+    description: '150-point, 10-page PDF conversion audit guide to systematically fix SaaS landing page leaks.',
     icon: <CheckSquare size={28} className="text-green-400" />,
     link: '/product/ux_audit_checklist',
-    type: 'Notion Kit',
+    type: 'Audit PDF',
     color: 'from-green-400 to-emerald-500',
     isComingSoon: false,
     price: 499,
@@ -298,26 +299,42 @@ export default function VaultHome() {
           Ikkish SaaS Vault
         </div>
 
-        <h1 className="text-6xl md:text-8xl font-extrabold tracking-tight text-white mb-6 drop-shadow-2xl">
-          Build <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Unstoppable</span>
+        <h1 className="text-5xl md:text-8xl font-extrabold tracking-tight text-white mb-5 drop-shadow-2xl">
+          Ship SaaS. <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Raise Seed.</span>
         </h1>
 
-        <p className="text-xl md:text-3xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-8 drop-shadow-md">
-          The ultimate collection of AI tools, UI wireframes, and business kits designed for hyper-growth founders.
+        <p className="text-lg md:text-2xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-8 drop-shadow-md">
+          YC-standard AI pitch decks &amp; architecture tools + production React/FastAPI boilerplates, n8n workflows &amp; financial models you can inspect live before paying ₹1.
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-12">
+        <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
+          <Link
+            to="/pitchking"
+            className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 to-cyan-500 text-slate-950 font-black text-sm shadow-xl hover:brightness-110 transition-all inline-flex items-center gap-2"
+          >
+            Build YC Pitch Deck <ArrowRight size={16} />
+          </Link>
+          <Link
+            to="/market"
+            className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm backdrop-blur-md transition-all inline-flex items-center gap-2"
+          >
+            Explore 18 Live-Demo Kits <ArrowRight size={16} />
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2.5 mb-12">
+          <a
+            href="/samples/SaasVault_Free_Starter_Sample.zip"
+            download="SaasVault_Free_Starter_Sample.zip"
+            className="px-4 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 backdrop-blur-md transition-colors inline-flex items-center gap-1.5"
+          >
+            <Download size={12} /> Free 5-File Sample .ZIP
+          </a>
           <Link
             to="/demo/financial-simulator"
             className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-teal-300 backdrop-blur-md transition-colors"
           >
             Try Free 36M Runway Simulator
-          </Link>
-          <Link
-            to="/demo/gst-invoice"
-            className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-amber-300 backdrop-blur-md transition-colors"
-          >
-            Free 18% GST Invoice Tool
           </Link>
           <Link
             to="/product/all_access_mega_bundle"
@@ -506,7 +523,7 @@ export default function VaultHome() {
                 <ul className="space-y-2.5 text-sm text-slate-300">
                   <li className="flex items-center gap-2.5">
                     <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
-                    Responsive HTML/CSS + Social Media Canva/SVG templates
+                    Responsive HTML/CSS + Social Media HTML templates
                   </li>
                   <li className="flex items-center gap-2.5">
                     <CheckCircle2 size={16} className="text-teal-400 shrink-0" />
@@ -620,6 +637,62 @@ export default function VaultHome() {
                 126+ pre-tuned domain prompts + instant GST/receipt invoicing and commercial rights
               </li>
             </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Founder Transparency & Proof Section */}
+      <section className="relative z-10 max-w-6xl mx-auto px-4 pb-16">
+        <div className="rounded-3xl bg-white/[0.04] border border-white/10 p-7 md:p-10 backdrop-blur-xl">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 text-teal-300 text-xs font-black uppercase tracking-wider mb-2">
+                Built Transparently · Zero Black Boxes
+              </span>
+              <h2 className="text-2xl md:text-3xl font-black text-white">
+                Built by Omprakash Maury · Ikkish
+              </h2>
+              <p className="text-slate-300 text-sm mt-2 max-w-2xl leading-relaxed">
+                No fake mockups or locked paywalls. Every kit shows its real archive manifest, lets you play with a live interactive browser sandbox, or gives you free downloadable files upfront.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <a
+                href="/samples/TraceFlow_YC_Seed_Deck.pptx"
+                download="TraceFlow_YC_Seed_Deck.pptx"
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 transition-all"
+              >
+                <Download size={14} className="text-teal-400" /> Free YC .PPTX Sample
+              </a>
+              <a
+                href="/samples/SaasVault_Free_Starter_Sample.zip"
+                download="SaasVault_Free_Starter_Sample.zip"
+                className="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-black text-emerald-300 inline-flex items-center gap-1.5 transition-all"
+              >
+                <Download size={14} /> Free 5-File Starter .ZIP
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="p-5 rounded-2xl bg-slate-900/75 border border-white/10">
+              <h3 className="text-sm font-black text-teal-300 mb-1.5">1. Real Samples Before Paying</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Download the actual exported PowerPoint deck and starter automation/security files right above with zero signup.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl bg-slate-900/75 border border-white/10">
+              <h3 className="text-sm font-black text-amber-300 mb-1.5">2. 14-Day Refund &amp; Direct Support</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                If any kit doesn&apos;t work as documented or you need setup help, email <span className="text-slate-200 font-semibold">ikkishprep@gmail.com</span> for a prompt fix or refund.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl bg-slate-900/75 border border-white/10">
+              <h3 className="text-sm font-black text-emerald-300 mb-1.5">3. Lifetime Commercial License</h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                One-time payment covers unlimited personal SaaS launches and paid client projects — zero recurring seat taxes on code kits.
+              </p>
+            </div>
           </div>
         </div>
       </section>

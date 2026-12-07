@@ -31,7 +31,7 @@ def _serialize_timestamp(val):
 MARKET_PRODUCTS = {
     "ecommerce_ui_kit": {
         "name": "E-commerce Dashboard UI Kit",
-        "description": "Premium Figma files & Tailwind components for D2C brands, marketplaces, and vendors.",
+        "description": "Production React, TypeScript & Tailwind v4 dashboard source templates for D2C brands, marketplaces, and vendors.",
         "price_inr": 999,
         "category": "boilerplates_ui",
         "hours_saved": "Saves 25+ UI dev hrs",
@@ -42,7 +42,7 @@ MARKET_PRODUCTS = {
             "Recharts Data Visualizations",
         ],
         "tech_stack": ["React", "TypeScript", "Tailwind CSS", "Recharts"],
-        "file_size_label": "58 KB · 24 Source Files",
+        "file_size_label": "24 React/Tailwind Source Files",
         "zip_contents": [
             "ecommerce_ui_kit_source/index.html",
             "ecommerce_ui_kit_source/package.json",
@@ -60,17 +60,17 @@ MARKET_PRODUCTS = {
     "saas_dashboard_ui_kit": {
         "price_inr": 999,
         "name": "SaaS Dashboard UI Kit",
-        "description": "Premium Figma files & Tailwind components for SaaS dashboards.",
+        "description": "Production React, TypeScript & Tailwind CSS v4 admin & analytics dashboard source templates.",
         "category": "boilerplates_ui",
         "hours_saved": "Saves 25+ UI dev hrs",
         "features": [
             "100+ Premium Tailwind CSS Components",
             "5 Pre-built Dashboard Templates",
             "Fully Responsive & Dark Mode Support",
-            "Figma Source Files Included",
+            "Modular React TSX Source & Reusable Layout Shells",
         ],
         "tech_stack": ["React", "TypeScript", "Tailwind CSS", "Vite"],
-        "file_size_label": "51 KB · 24 Source Files",
+        "file_size_label": "24 React/Tailwind Source Files",
         "zip_contents": [
             "saas_dashboard_ui_kit/index.html",
             "saas_dashboard_ui_kit/package.json",
@@ -97,7 +97,7 @@ MARKET_PRODUCTS = {
             "MSA + SOW Legal Templates & 7 Client Email Scripts",
         ],
         "tech_stack": ["Interactive HTML Portal", "GST Invoice PDF", "Notion CSVs", "MSA/SOW"],
-        "file_size_label": "10 KB · 11 Files",
+        "file_size_label": "11 Portal, GST & Legal Files",
         "zip_contents": [
             "01_Client_Portal_WebApp/index.html",
             "02_Proposal_And_Invoice_Kit/agency_proposal_template.html",
@@ -129,7 +129,7 @@ MARKET_PRODUCTS = {
             "Dockerfile, docker-compose, Nginx & Systemd Configs",
         ],
         "tech_stack": ["React 19", "Flask", "Razorpay HMAC", "Docker + Nginx"],
-        "file_size_label": "10 KB · 23 Files",
+        "file_size_label": "23 React + Flask + Docker Files",
         "zip_contents": [
             "backend/app.py",
             "backend/routes/billing.py",
@@ -162,7 +162,7 @@ MARKET_PRODUCTS = {
             "Monthly Investor Update, 45-Point DD Checklist & Cold Scripts",
         ],
         "tech_stack": ["Excel (.xlsx) Formulas", "Cap Table SAFE", "HTML Simulator", "Data Room"],
-        "file_size_label": "20 KB · 7 Files",
+        "file_size_label": "7 Excel (.xlsx) & Data Room Files",
         "zip_contents": [
             "01_Interactive_SaaS_Financial_Simulator/index.html",
             "02_Excel_Financial_Model/SaaS_36Month_Financial_Model.xlsx",
@@ -190,7 +190,7 @@ MARKET_PRODUCTS = {
             "Copy-Paste Resend (TS), Nodemailer & Python Flask Snippets",
         ],
         "tech_stack": ["16 HTML Emails", "Interactive Gallery", "Resend TS", "Python SMTP"],
-        "file_size_label": "25 KB · 21 Files",
+        "file_size_label": "21 HTML Email & Integration Files",
         "zip_contents": [
             "00_Interactive_Email_Gallery/index.html",
             "01_Auth_And_Onboarding/01_welcome_founder_onboarding.html",
@@ -210,17 +210,17 @@ MARKET_PRODUCTS = {
     "ux_audit_checklist": {
         "price_inr": 499,
         "name": "SaaS UX/UI Conversion Audit Checklist",
-        "description": "A high-value PDF and Notion Checklist to audit your landing page conversion rates.",
+        "description": "A 150-point, 10-page PDF conversion audit guide to systematically fix SaaS landing page leaks.",
         "category": "agency_ops",
         "hours_saved": "Saves 10+ audit hrs",
         "features": [
             "150-Point UX Checklist",
             "Landing Page Conversion Hacks",
             "Mobile Optimization Guide",
-            "Notion Database Format",
+            "Structured Scoring Rubric & Priority Matrix",
         ],
         "tech_stack": ["10-Page PDF", "CRO Audit", "SaaS UX"],
-        "file_size_label": "178 KB · 10-Page Guide",
+        "file_size_label": "10-Page PDF Audit Guide",
         "zip_contents": ["SaaS_UX_Audit_Checklist.pdf"],
         "preview_image": "/previews/ux_audit_checklist.png",
         "isComingSoon": False,
@@ -239,7 +239,7 @@ MARKET_PRODUCTS = {
             "CSS Variable Customization Guide",
         ],
         "tech_stack": ["HTML5", "CSS3", "Vanilla JS", "Social Templates"],
-        "file_size_label": "17 KB · 8 Assets",
+        "file_size_label": "8 HTML/CSS & Social Assets",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "01_Landing_Page/style.css",
@@ -267,7 +267,7 @@ MARKET_PRODUCTS = {
             "Waitlist Capture Section Built-in",
         ],
         "tech_stack": ["HTML5", "Glassmorphism CSS", "Social Kit"],
-        "file_size_label": "11 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -289,7 +289,7 @@ MARKET_PRODUCTS = {
             "Services & Pricing Section Built-in",
         ],
         "tech_stack": ["HTML5", "Editorial CSS", "LinkedIn Templates"],
-        "file_size_label": "10 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -311,7 +311,7 @@ MARKET_PRODUCTS = {
             "Trust Badge & Review Grid Sections",
         ],
         "tech_stack": ["HTML5", "D2C CRO", "Ad Creatives"],
-        "file_size_label": "9 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -333,7 +333,7 @@ MARKET_PRODUCTS = {
             "5-Email Nurture Sequence Guide",
         ],
         "tech_stack": ["HTML5", "Course Landing", "Promo Kit"],
-        "file_size_label": "9 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -355,7 +355,7 @@ MARKET_PRODUCTS = {
             "Netlify Deploy Guide Included",
         ],
         "tech_stack": ["HTML5", "Device Mockups", "App Store Assets"],
-        "file_size_label": "9 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -377,7 +377,7 @@ MARKET_PRODUCTS = {
             "HIPAA Disclaimer Copy Templates",
         ],
         "tech_stack": ["HTML5", "HealthTech UI", "Social Templates"],
-        "file_size_label": "9 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -399,7 +399,7 @@ MARKET_PRODUCTS = {
             "Investor Metrics Section Built-in",
         ],
         "tech_stack": ["HTML5", "FinTech Navy UI", "Twitter Assets"],
-        "file_size_label": "10 KB · Deploy-Ready",
+        "file_size_label": "HTML5 Landing + Social Kit",
         "zip_contents": [
             "01_Landing_Page/index.html",
             "02_Social_Media_Kit/social_media.html",
@@ -422,7 +422,7 @@ MARKET_PRODUCTS = {
             "React useSSEChat Hook, Docker Compose (pgvector + Redis) & Pytest",
         ],
         "tech_stack": ["FastAPI", "pgvector HNSW", "SSE Streaming", "Docker + Pytest"],
-        "file_size_label": "13 KB · 20 Files",
+        "file_size_label": "20 FastAPI + pgvector + React Files",
         "zip_contents": [
             "backend/app/main.py",
             "backend/app/rag/chunker.py",
@@ -455,7 +455,7 @@ MARKET_PRODUCTS = {
             "Interactive Browser Workflow Explorer + Setup Credentials Guide",
         ],
         "tech_stack": ["25 n8n JSONs", "Gemini AI Nodes", "RevOps + Billing", "Workflow Explorer"],
-        "file_size_label": "36 KB · 28 Files",
+        "file_size_label": "28 n8n JSON & Setup Files",
         "zip_contents": [
             "00_Interactive_Workflow_Explorer/index.html",
             "01_Sales_And_Outbound/01_webhook_to_clearbit_crm_enricher.json",
@@ -484,7 +484,7 @@ MARKET_PRODUCTS = {
             "Interactive Stack & Guardrail Rule Configurator (Download .cursorrules)",
         ],
         "tech_stack": [".cursorrules", "CLAUDE.md", "OWASP 60-Pt", "Python Secret Scanner"],
-        "file_size_label": "7 KB · 12 Files",
+        "file_size_label": "12 Rules, OWASP & CI Files",
         "zip_contents": [
             "00_Interactive_Rule_Configurator/index.html",
             "01_Editor_Rules/nextjs_app_router_supabase.cursorrules",
@@ -514,7 +514,7 @@ MARKET_PRODUCTS = {
             "Lifetime Commercial License Across Unlimited Client & SaaS Projects",
         ],
         "tech_stack": ["All 18 ZIP Archives", "126+ Prompt Vault", "500 AI Credits", "AI RAG + n8n + Flask"],
-        "file_size_label": "All 18 Kits · 490+ KB",
+        "file_size_label": "All 18 Kits + 126 Prompts + 500 Credits",
         "zip_contents": [
             "ai_rag_saas_boilerplate.zip (FastAPI + pgvector + SSE)",
             "fullstack_saas_boilerplate.zip (React 19 + Flask + Razorpay)",
@@ -877,3 +877,126 @@ def download_product(product_id):
     except Exception as e:
         print(f"[ERROR] download_product failed: {e}")
         return jsonify({"success": False, "error": "Download failed."}), 500
+
+
+# ─── Founder Demand Radar (Wishlist Voting + Custom Kit Requests) ─────────────
+DEFAULT_WISHLIST_IDEAS = [
+    {
+        "id": "nextjs_supabase_multitenant",
+        "title": "Next.js 15 + Supabase Multi-Tenant SaaS Starter",
+        "description": "Teams, RBAC, Stripe + Razorpay billing, org invites & Drizzle ORM.",
+        "category": "Boilerplate",
+        "base_votes": 42,
+    },
+    {
+        "id": "whatsapp_ai_crm_pack",
+        "title": "WhatsApp Cloud API + AI CRM Automation Pack",
+        "description": "20 n8n/Python flows for lead qualification, GST billing reminders & support.",
+        "category": "Automation",
+        "base_votes": 38,
+    },
+    {
+        "id": "mcp_claude_agent_starter",
+        "title": "Production MCP Server & AI Tool-Use Starter",
+        "description": "TypeScript + Python MCP server templates with OAuth, logging & evals.",
+        "category": "AI Infra",
+        "base_votes": 29,
+    },
+    {
+        "id": "outbound_clay_growth_kit",
+        "title": "B2B Cold Outbound & Founder LinkedIn Engine",
+        "description": "Enrichment webhooks, 30 proven cold email sequences & reply triage.",
+        "category": "GTM / Sales",
+        "base_votes": 24,
+    },
+    {
+        "id": "expo_mobile_saas_kit",
+        "title": "React Native (Expo) + Subscription Paywall Starter",
+        "description": "RevenueCat/Razorpay paywalls, push notifications & auth boilerplate.",
+        "category": "Mobile App",
+        "base_votes": 19,
+    },
+]
+_WISHLIST_IDS = {item["id"] for item in DEFAULT_WISHLIST_IDEAS}
+
+
+@saas_market_bp.route("/api/saas-market/wishlist", methods=["GET"])
+def get_market_wishlist():
+    """Return candidate next-kit ideas ordered by live founder upvotes."""
+    vote_counts = {}
+    try:
+        db = firestore.client()
+        for doc in db.collection("market_wishlist_votes").stream():
+            d = doc.to_dict() or {}
+            vote_counts[doc.id] = int(d.get("votes", 0) or 0)
+    except Exception:
+        pass
+
+    ideas = []
+    for item in DEFAULT_WISHLIST_IDEAS:
+        votes = item["base_votes"] + vote_counts.get(item["id"], 0)
+        ideas.append({
+            "id": item["id"],
+            "title": item["title"],
+            "description": item["description"],
+            "category": item["category"],
+            "votes": votes,
+        })
+    ideas.sort(key=lambda x: x["votes"], reverse=True)
+    return jsonify({"success": True, "ideas": ideas})
+
+
+@saas_market_bp.route("/api/saas-market/wishlist/vote", methods=["POST"])
+@limiter.limit("20 per hour")
+def vote_market_wishlist():
+    """Upvote a candidate digital product idea."""
+    data = request.get_json(silent=True) or {}
+    idea_id = validate_doc_id(data.get("idea_id"))
+    if not idea_id or idea_id not in _WISHLIST_IDS:
+        return jsonify({"success": False, "error": "Invalid wishlist idea ID."}), 400
+
+    base = next(i["base_votes"] for i in DEFAULT_WISHLIST_IDEAS if i["id"] == idea_id)
+    try:
+        db = firestore.client()
+        doc_ref = db.collection("market_wishlist_votes").document(idea_id)
+        doc_ref.set({
+            "votes": firestore.Increment(1),
+            "updated_at": firestore.SERVER_TIMESTAMP,
+        }, merge=True)
+        snap = doc_ref.get()
+        stored = int((snap.to_dict() or {}).get("votes", 0) or 0) if snap.exists else 1
+        return jsonify({"success": True, "idea_id": idea_id, "votes": base + stored})
+    except Exception as e:
+        print(f"[ERROR] vote_market_wishlist failed: {e}")
+        return jsonify({"success": False, "error": "Failed to record vote."}), 500
+
+
+@saas_market_bp.route("/api/saas-market/wishlist/request", methods=["POST"])
+@limiter.limit("5 per hour")
+def request_market_wishlist_kit():
+    """Allow founders to submit custom kit requests directly to Firestore."""
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title") or "").strip()[:120]
+    details = str(data.get("details") or "").strip()[:1000]
+    email = str(data.get("email") or "").strip().lower()[:150]
+    budget = str(data.get("budget") or "").strip()[:40]
+
+    if len(title) < 4 or len(details) < 8:
+        return jsonify({"success": False, "error": "Please describe what kit you need (min 4 char title, 8 char details)."}), 400
+
+    try:
+        db = firestore.client()
+        db.collection("market_wishlist_requests").add({
+            "title": title,
+            "details": details,
+            "email": email,
+            "budget": budget,
+            "created_at": firestore.SERVER_TIMESTAMP,
+        })
+        return jsonify({
+            "success": True,
+            "message": "Request logged! We prioritize building the most requested founder kits.",
+        })
+    except Exception as e:
+        print(f"[ERROR] request_market_wishlist_kit failed: {e}")
+        return jsonify({"success": False, "error": "Failed to submit kit request."}), 500

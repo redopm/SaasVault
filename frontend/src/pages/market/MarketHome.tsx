@@ -26,8 +26,10 @@ import {
   Workflow,
   ShieldCheck,
   Bot,
+  Download,
 } from 'lucide-react';
 import VaultNavbar from '../../components/vault/VaultNavbar';
+import FounderWishlistSection from '../../components/market/FounderWishlistSection';
 import SEOHead from '../../components/seo/SEOHead';
 import { API_URL } from '../../utils/api';
 import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
@@ -354,7 +356,7 @@ export default function MarketHome() {
 
         {/* All-Access Mega Bundle Anchor Banner */}
         {!loading && bundleProduct && (
-          <div className="mb-10 rounded-3xl bg-gradient-to-r from-amber-500/15 via-teal-500/10 to-indigo-500/15 border border-amber-400/35 p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-2xl">
+          <div className="mb-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-teal-500/10 to-indigo-500/15 border border-amber-400/35 p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-2xl">
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black uppercase tracking-wider">
                 <Crown size={13} /> Best Value · Save 80% vs Buying Individually
@@ -376,6 +378,34 @@ export default function MarketHome() {
             </div>
           </div>
         )}
+
+        {/* Try Before You Buy Free Samples Bar */}
+        <div className="mb-10 rounded-2xl bg-white/[0.04] border border-white/10 p-4 md:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-emerald-400">
+              Try Before You Buy · Zero Login Required
+            </p>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Download a real 5-file Starter Sample ZIP (n8n Razorpay GST JSON, HTML email, OWASP checklist, .cursorrules) or 12-slide YC .PPTX to verify our quality.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 shrink-0">
+            <a
+              href="/samples/SaasVault_Free_Starter_Sample.zip"
+              download="SaasVault_Free_Starter_Sample.zip"
+              className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs font-black inline-flex items-center gap-1.5 transition-all"
+            >
+              <Download size={14} /> Free Starter Sample (.ZIP)
+            </a>
+            <a
+              href="/samples/TraceFlow_YC_Seed_Deck.pptx"
+              download="TraceFlow_YC_Seed_Deck.pptx"
+              className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all"
+            >
+              <Download size={14} /> YC Seed Deck (.PPTX)
+            </a>
+          </div>
+        </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-4">
@@ -492,6 +522,8 @@ export default function MarketHome() {
             })}
           </div>
         )}
+
+        <FounderWishlistSection />
       </div>
     </div>
   );

@@ -46,7 +46,8 @@ class FakeDocRef:
         return FakeSnapshot(self.id, self._col.get(self.id), reference=self)
 
     def set(self, data, merge=False):
-        resolved = _resolve_sentinels(data, self._col.get(self.id) if merge else {})
+        existing = (self._col.get(self.id) or {}) if merge else {}
+        resolved = _resolve_sentinels(data, existing)
         if merge and self.id in self._col:
             self._col[self.id].update(resolved)
         else:
@@ -131,6 +132,9 @@ class FakeCollection:
 
     def where(self, field, op, value):
         return FakeQuery(self._store).where(field, op, value)
+
+    def stream(self):
+        return FakeQuery(self._store).stream()
 
 
 class FakeTransaction:
@@ -889,3 +893,44 @@ def test_security_headers_csv_and_input_validation(client, fake_db):
         csv_name = [n for n in zf.namelist() if n.endswith(".csv")][0]
         csv_text = zf.read(csv_name).decode("utf-8")
         assert "'=HYPERLINK" in csv_text
+
+
+# ─── 10. Phase A Honest Metadata & Founder Demand Radar Wishlist ───────────────
+def test_phase_a_honest_metadata_and_wishlist(client):
+    cat = client.get("/api/saas-market/products")
+    assert cat.status_code == 200
+    products = cat.get_json()["products"]
+    for pid, p in products.items():
+        desc = (p.get("description") or "").lower()
+        feats = " ".join(p.get("features") or []).lower()
+        assert "figma" not in desc, f"Misleading figma claim in {pid} description"
+        assert "figma" not in feats, f"Misleading figma claim in {pid} features"
+
+    wl = client.get("/api/saas-market/wishlist")
+    assert wl.status_code == 200
+    ideas = wl.get_json()["ideas"]
+    assert len(ideas) == 5
+
+    bad_vote = client.post("/api/saas-market/wishlist/vote", json={"idea_id": "nonexistent_idea"})
+    assert bad_vote.status_code == 400
+
+    first_id = ideas[0]["id"]
+    first_votes = ideas[0]["votes"]
+    ok_vote = client.post("/api/saas-market/wishlist/vote", json={"idea_id": first_id})
+    assert ok_vote.status_code == 200
+    assert ok_vote.get_json()["votes"] == first_votes + 1
+
+    bad_req = client.post("/api/saas-market/wishlist/request", json={"title": "hi", "details": "short"})
+    assert bad_req.status_code == 400
+
+    ok_req = client.post(
+        "/api/saas-market/wishlist/request",
+        json={
+            "title": "WhatsApp Razorpay Billing Bot",
+            "details": "Send instant WhatsApp invoices and failed payment retry links automatically.",
+            "email": "founder@example.com",
+            "budget": "₹999 ($12)",
+        },
+    )
+    assert ok_req.status_code == 200
+    assert ok_req.get_json()["success"] is True
