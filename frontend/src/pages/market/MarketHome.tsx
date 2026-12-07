@@ -33,6 +33,7 @@ import FounderWishlistSection from '../../components/market/FounderWishlistSecti
 import SEOHead from '../../components/seo/SEOHead';
 import { API_URL } from '../../utils/api';
 import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
+import { trackEvent } from '../../utils/analytics';
 import toast from 'react-hot-toast';
 
 interface Product {
@@ -393,6 +394,12 @@ export default function MarketHome() {
             <a
               href="/samples/SaasVault_Free_Starter_Sample.zip"
               download="SaasVault_Free_Starter_Sample.zip"
+              onClick={() =>
+                trackEvent('download_free_sample', {
+                  file: 'SaasVault_Free_Starter_Sample.zip',
+                  source: 'market_home',
+                })
+              }
               className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs font-black inline-flex items-center gap-1.5 transition-all"
             >
               <Download size={14} /> Free Starter Sample (.ZIP)
@@ -400,6 +407,12 @@ export default function MarketHome() {
             <a
               href="/samples/TraceFlow_YC_Seed_Deck.pptx"
               download="TraceFlow_YC_Seed_Deck.pptx"
+              onClick={() =>
+                trackEvent('download_free_sample', {
+                  file: 'TraceFlow_YC_Seed_Deck.pptx',
+                  source: 'market_home',
+                })
+              }
               className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all"
             >
               <Download size={14} /> YC Seed Deck (.PPTX)

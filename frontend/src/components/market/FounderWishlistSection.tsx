@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowBigUp, CheckCircle2, Flame, Loader2, Send, Sparkles } from 'lucide-react';
 import { API_URL } from '../../utils/api';
+import { trackEvent } from '../../utils/analytics';
 import toast from 'react-hot-toast';
 
 interface WishlistIdea {
@@ -68,6 +69,7 @@ export default function FounderWishlistSection() {
         } catch {
           // ignore storage quota errors
         }
+        trackEvent('wishlist_vote', { idea_id: ideaId });
         toast.success('Vote counted! We prioritize top-voted kits.');
       } else {
         toast.error(data.error || 'Could not record vote.');
@@ -99,6 +101,7 @@ export default function FounderWishlistSection() {
       });
       const data = await res.json();
       if (data.success) {
+        trackEvent('wishlist_request', { budget: reqBudget });
         setSubmittedOk(true);
         setReqTitle('');
         setReqDetails('');

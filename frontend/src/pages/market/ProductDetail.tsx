@@ -40,6 +40,7 @@ import { auth } from '../../firebase';
 import { processMarketPayment } from '../../utils/marketPayment';
 import { API_URL } from '../../utils/api';
 import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
+import { trackEvent } from '../../utils/analytics';
 import toast from 'react-hot-toast';
 
 interface Product {
@@ -115,8 +116,8 @@ const TrustSeals = () => (
         <path d="M9 12l2 2 4-4" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <div>
-        <p className="text-sm font-black text-emerald-400 leading-tight">100% Secure Checkout</p>
-        <p className="text-[11px] text-slate-400">256-bit SSL · Razorpay Verified</p>
+        <p className="text-sm font-black text-emerald-400 leading-tight">100% Secure Global Checkout</p>
+        <p className="text-[11px] text-slate-400">UPI · Apple Pay · International Cards · Razorpay SSL</p>
       </div>
     </div>
 
@@ -216,18 +217,35 @@ export default function ProductDetail() {
 
   const handleBuyNow = async () => {
     if (!product || product.isComingSoon || alreadyPurchased) return;
+    trackEvent('click_buy_now', {
+      item_id: product.id,
+      item_name: product.name,
+      value: product.price_inr,
+      currency: 'INR',
+      source: 'product_detail',
+    });
     if (!auth.currentUser) {
       toast.error('Please login to purchase');
       setIsAuthModalOpen(true);
       return;
     }
 
+    trackEvent('begin_checkout', {
+      value: product.price_inr,
+      currency: 'INR',
+      item_id: product.id,
+    });
     setIsProcessing(true);
     try {
       const token = await auth.currentUser.getIdToken();
       const result = await processMarketPayment(product.id, token);
 
       if (result.success && result.link) {
+        trackEvent('purchase', {
+          value: product.price_inr,
+          currency: 'INR',
+          item_id: product.id,
+        });
         navigate('/purchase-success', {
           state: { link: result.link, productName: product.name, productId: product.id },
         });
@@ -451,8 +469,8 @@ export default function ProductDetail() {
                 <div className="text-5xl font-black text-white tracking-tighter">{formatPrice(product.price_inr, currency)}</div>
                 <p className="text-sm text-slate-400 mt-2">
                   {currency === 'USD'
-                    ? `Billed in INR (₹${product.price_inr}) via Razorpay/Cards/UPI · Lifetime access.`
-                    : 'One-time payment. Lifetime commercial use.'}
+                    ? `Apple Pay, International Cards & UPI accepted · Billed via Razorpay (₹${product.price_inr}) · Lifetime access.`
+                    : 'UPI, Cards & NetBanking · One-time payment · Lifetime commercial use.'}
                 </p>
               </div>
 
@@ -515,6 +533,12 @@ export default function ProductDetail() {
               <a
                 href="/samples/SaasVault_Free_Starter_Sample.zip"
                 download="SaasVault_Free_Starter_Sample.zip"
+                onClick={() =>
+                  trackEvent('download_free_sample', {
+                    file: 'SaasVault_Free_Starter_Sample.zip',
+                    source: `product_${product.id}`,
+                  })
+                }
                 className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-300 hover:text-white transition-all"
               >
                 <Download size={14} className="text-teal-400" />

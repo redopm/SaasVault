@@ -7,6 +7,7 @@ import { useAuth } from '../../context/useAuth';
 import { processPayment } from '../../utils/payment';
 import { API_URL } from '../../utils/api';
 import { type CurrencyCode, formatPrice, getSavedCurrency, saveCurrency } from '../../utils/currency';
+import { trackEvent } from '../../utils/analytics';
 
 type Plan = {
   name: string;
@@ -74,6 +75,18 @@ export default function PricingSection() {
     const totalCredits =
       plan.isOneTime || !isYearly ? plan.creditsPerMonth : plan.creditsPerMonth * 12;
 
+    trackEvent('click_buy_now', {
+      item_id: plan.name,
+      value: chargeAmount,
+      currency: 'INR',
+      source: 'pricing_section',
+    });
+    trackEvent('begin_checkout', {
+      value: chargeAmount,
+      currency: 'INR',
+      item_id: plan.name,
+    });
+
     try {
       const token = await currentUser.getIdToken();
       const success = await processPayment(
@@ -87,6 +100,11 @@ export default function PricingSection() {
         appliedCoupon?.code
       );
       if (success) {
+        trackEvent('purchase', {
+          value: chargeAmount,
+          currency: 'INR',
+          item_id: plan.name,
+        });
         await refreshProfile();
         setPaymentSuccess(true);
         toast.success(`Added ${totalCredits.toLocaleString()} Vault Credits!`);
@@ -490,6 +508,10 @@ export default function PricingSection() {
           ))}
         </AnimatePresence>
       </div>
+
+      <p className="text-center text-xs text-slate-400 mt-6">
+        Secured by Razorpay · UPI, Apple Pay &amp; International Cards accepted · Instant activation
+      </p>
 
       {/* Contact Sales Modal */}
       {salesOpen && (

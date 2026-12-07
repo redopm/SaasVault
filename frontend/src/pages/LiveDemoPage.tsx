@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Layers, ShoppingCart, Sparkles } from 'lucide-react';
 import VaultNavbar from '../components/vault/VaultNavbar';
 import SEOHead from '../components/seo/SEOHead';
+import { trackEvent } from '../utils/analytics';
 
 interface DemoConfig {
   id: string;
@@ -117,6 +119,12 @@ const DEMOS: Record<string, DemoConfig> = {
 export default function LiveDemoPage() {
   const { demoId } = useParams<{ demoId: string }>();
   const cfg = demoId ? DEMOS[demoId] : undefined;
+
+  useEffect(() => {
+    if (cfg) {
+      trackEvent('open_live_demo', { demo_id: cfg.id, product_id: cfg.productId });
+    }
+  }, [cfg]);
 
   if (!cfg) {
     return <Navigate to="/demo/financial-simulator" replace />;

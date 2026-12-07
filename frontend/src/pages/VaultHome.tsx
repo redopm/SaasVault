@@ -31,6 +31,7 @@ import PricingSection from '../components/vault/PricingSection';
 import VaultNavbar from '../components/vault/VaultNavbar';
 import { auth } from '../firebase';
 import { processMarketPayment } from '../utils/marketPayment';
+import { trackEvent } from '../utils/analytics';
 import toast from 'react-hot-toast';
 import AuthModal from '../components/auth/AuthModal';
 
@@ -326,6 +327,12 @@ export default function VaultHome() {
           <a
             href="/samples/SaasVault_Free_Starter_Sample.zip"
             download="SaasVault_Free_Starter_Sample.zip"
+            onClick={() =>
+              trackEvent('download_free_sample', {
+                file: 'SaasVault_Free_Starter_Sample.zip',
+                source: 'vault_home_hero',
+              })
+            }
             className="px-4 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 backdrop-blur-md transition-colors inline-flex items-center gap-1.5"
           >
             <Download size={12} /> Free 5-File Sample .ZIP
@@ -660,6 +667,12 @@ export default function VaultHome() {
               <a
                 href="/samples/TraceFlow_YC_Seed_Deck.pptx"
                 download="TraceFlow_YC_Seed_Deck.pptx"
+                onClick={() =>
+                  trackEvent('download_free_sample', {
+                    file: 'TraceFlow_YC_Seed_Deck.pptx',
+                    source: 'vault_home_trust',
+                  })
+                }
                 className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 transition-all"
               >
                 <Download size={14} className="text-teal-400" /> Free YC .PPTX Sample
@@ -667,6 +680,12 @@ export default function VaultHome() {
               <a
                 href="/samples/SaasVault_Free_Starter_Sample.zip"
                 download="SaasVault_Free_Starter_Sample.zip"
+                onClick={() =>
+                  trackEvent('download_free_sample', {
+                    file: 'SaasVault_Free_Starter_Sample.zip',
+                    source: 'vault_home_trust',
+                  })
+                }
                 className="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-black text-emerald-300 inline-flex items-center gap-1.5 transition-all"
               >
                 <Download size={14} /> Free 5-File Starter .ZIP
@@ -732,6 +751,14 @@ function ToolCard({ tool, onRequireLogin }: { tool: any; onRequireLogin: () => v
     e.stopPropagation();
     if (!tool.productId || tool.isComingSoon) return;
 
+    trackEvent('click_buy_now', {
+      item_id: tool.productId,
+      item_name: tool.title,
+      value: tool.price || 0,
+      currency: 'INR',
+      source: 'vault_home',
+    });
+
     if (!auth.currentUser) {
       toast.error('Please login to purchase');
       onRequireLogin();
@@ -743,6 +770,11 @@ function ToolCard({ tool, onRequireLogin }: { tool: any; onRequireLogin: () => v
       const token = await auth.currentUser.getIdToken();
       const result = await processMarketPayment(tool.productId, token);
       if (result.success && result.link) {
+        trackEvent('purchase', {
+          item_id: tool.productId,
+          value: tool.price || 0,
+          currency: 'INR',
+        });
         navigate('/purchase-success', {
           state: { link: result.link, productName: tool.title, productId: tool.productId },
         });
