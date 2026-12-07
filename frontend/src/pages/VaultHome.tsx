@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
@@ -219,22 +219,11 @@ const tools = [
 ];
 
 export default function VaultHome() {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [showcaseTab, setShowcaseTab] = useState<'boilerplate' | 'finance' | 'landing' | 'arch'>('boilerplate');
 
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ['start start', 'end end'],
-  });
-
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
-  const heroScale = useTransform(scrollYProgress, [0, 0.2], [1, 0.9]);
-  const leftColY = useTransform(scrollYProgress, [0, 1], [0, -400]);
-  const rightColY = useTransform(scrollYProgress, [0, 1], [200, -200]);
-
   return (
-    <div ref={containerRef} className="relative min-h-[250vh] text-white font-sans selection:bg-teal-500/30">
+    <div className="relative min-h-screen text-white font-sans selection:bg-teal-500/30">
       <SEOHead
         title="SaaS Vault | AI Startup Tools, UI Kits & SaaS Boilerplates for Founders"
         description="Ship SaaS faster with production-ready React & Next.js UI kits, AI system architecture & pitch deck generators, 126+ engineered prompts, and deployable landing templates."
@@ -278,7 +267,7 @@ export default function VaultHome() {
 
       <VaultNavbar />
 
-      <div className="fixed inset-0 z-[-1] bg-slate-950">
+      <div className="fixed inset-0 z-0 pointer-events-none bg-slate-950">
         <img
           src="/saas_premium_bg.png"
           alt="Premium Background"
@@ -288,97 +277,85 @@ export default function VaultHome() {
       </div>
 
       {/* Hero Section */}
-      <motion.div
-        style={{ opacity: heroOpacity, scale: heroScale }}
-        className="sticky top-0 h-screen flex flex-col items-center justify-center text-center px-4"
-      >
-        <div className="inline-flex items-center gap-2 mb-6 px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 shadow-lg text-xs font-bold text-slate-300 uppercase tracking-widest">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
-          </span>
-          Ikkish SaaS Vault
+      <section className="relative z-10 min-h-[82vh] pt-28 pb-14 px-4 flex flex-col items-center justify-center text-center">
+        <div className="max-w-4xl mx-auto flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 mb-6 px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/10 shadow-lg text-xs font-bold text-slate-300 uppercase tracking-widest">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
+            </span>
+            Ikkish SaaS Vault
+          </div>
+
+          <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold tracking-tight text-white mb-5 drop-shadow-2xl">
+            Ship SaaS. <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Raise Seed.</span>
+          </h1>
+
+          <p className="text-lg md:text-2xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-8 drop-shadow-md">
+            YC-standard AI pitch decks &amp; architecture tools + production React/FastAPI boilerplates, n8n workflows &amp; financial models you can inspect live before paying ₹1.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
+            <Link
+              to="/pitchking"
+              className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 to-cyan-500 text-slate-950 font-black text-sm shadow-xl hover:brightness-110 transition-all inline-flex items-center gap-2"
+            >
+              Build YC Pitch Deck <ArrowRight size={16} />
+            </Link>
+            <Link
+              to="/market"
+              className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm backdrop-blur-md transition-all inline-flex items-center gap-2"
+            >
+              Explore 18 Live-Demo Kits <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <a
+              href="/samples/SaasVault_Free_Starter_Sample.zip"
+              download="SaasVault_Free_Starter_Sample.zip"
+              onClick={() =>
+                trackEvent('download_free_sample', {
+                  file: 'SaasVault_Free_Starter_Sample.zip',
+                  source: 'vault_home_hero',
+                })
+              }
+              className="px-4 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 backdrop-blur-md transition-colors inline-flex items-center gap-1.5"
+            >
+              <Download size={12} /> Free 5-File Sample .ZIP
+            </a>
+            <Link
+              to="/demo/financial-simulator"
+              className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-teal-300 backdrop-blur-md transition-colors"
+            >
+              Try Free 36M Runway Simulator
+            </Link>
+            <Link
+              to="/product/all_access_mega_bundle"
+              className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg hover:brightness-110 transition-all"
+            >
+              All-Access Bundle (All 18 Kits · ₹2,999)
+            </Link>
+          </div>
+
+          <motion.a
+            href="#market"
+            animate={{ y: [0, 8, 0] }}
+            transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
+            className="mt-10 text-slate-400 hover:text-white flex flex-col items-center drop-shadow-md transition-colors"
+          >
+            <span className="text-xs font-bold uppercase tracking-widest mb-1.5 text-white/60">Explore the Vault</span>
+            <ChevronDown size={28} className="text-white/75" />
+          </motion.a>
         </div>
+      </section>
 
-        <h1 className="text-5xl md:text-8xl font-extrabold tracking-tight text-white mb-5 drop-shadow-2xl">
-          Ship SaaS. <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-blue-500">Raise Seed.</span>
-        </h1>
-
-        <p className="text-lg md:text-2xl text-slate-300 max-w-3xl mx-auto font-medium leading-relaxed mb-8 drop-shadow-md">
-          YC-standard AI pitch decks &amp; architecture tools + production React/FastAPI boilerplates, n8n workflows &amp; financial models you can inspect live before paying ₹1.
-        </p>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
-          <Link
-            to="/pitchking"
-            className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 to-cyan-500 text-slate-950 font-black text-sm shadow-xl hover:brightness-110 transition-all inline-flex items-center gap-2"
-          >
-            Build YC Pitch Deck <ArrowRight size={16} />
-          </Link>
-          <Link
-            to="/market"
-            className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm backdrop-blur-md transition-all inline-flex items-center gap-2"
-          >
-            Explore 18 Live-Demo Kits <ArrowRight size={16} />
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2.5 mb-12">
-          <a
-            href="/samples/SaasVault_Free_Starter_Sample.zip"
-            download="SaasVault_Free_Starter_Sample.zip"
-            onClick={() =>
-              trackEvent('download_free_sample', {
-                file: 'SaasVault_Free_Starter_Sample.zip',
-                source: 'vault_home_hero',
-              })
-            }
-            className="px-4 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 backdrop-blur-md transition-colors inline-flex items-center gap-1.5"
-          >
-            <Download size={12} /> Free 5-File Sample .ZIP
-          </a>
-          <Link
-            to="/demo/financial-simulator"
-            className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-teal-300 backdrop-blur-md transition-colors"
-          >
-            Try Free 36M Runway Simulator
-          </Link>
-          <Link
-            to="/product/all_access_mega_bundle"
-            className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow-lg hover:brightness-110 transition-all"
-          >
-            All-Access Bundle (All 18 Kits · ₹2,999)
-          </Link>
-        </div>
-
-        <motion.div
-          animate={{ y: [0, 10, 0] }}
-          transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-          className="absolute bottom-16 text-slate-400 flex flex-col items-center drop-shadow-md"
-        >
-          <span className="text-sm font-bold uppercase tracking-widest mb-2 text-white/50">Explore the Vault</span>
-          <ChevronDown size={32} className="text-white/70" />
-        </motion.div>
-      </motion.div>
-
-      {/* Tools Parallax Grid Section */}
-      <div id="market" className="relative z-10 max-w-6xl mx-auto px-4 pb-32 -mt-[20vh]">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
-          <motion.div style={{ y: leftColY }} className="flex flex-col gap-8 md:gap-12">
-            {tools
-              .filter((_, i) => i % 2 === 0)
-              .map((tool) => (
-                <ToolCard key={tool.id} tool={tool} onRequireLogin={() => setIsAuthModalOpen(true)} />
-              ))}
-          </motion.div>
-
-          <motion.div style={{ y: rightColY }} className="flex flex-col gap-8 md:gap-12">
-            {tools
-              .filter((_, i) => i % 2 !== 0)
-              .map((tool) => (
-                <ToolCard key={tool.id} tool={tool} onRequireLogin={() => setIsAuthModalOpen(true)} />
-              ))}
-          </motion.div>
+      {/* Tools & Kits Grid Section */}
+      <div id="market" className="relative z-10 max-w-6xl mx-auto px-4 pt-4 pb-24">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+          {tools.map((tool) => (
+            <ToolCard key={tool.id} tool={tool} onRequireLogin={() => setIsAuthModalOpen(true)} />
+          ))}
         </div>
       </div>
 
@@ -788,10 +765,10 @@ function ToolCard({ tool, onRequireLogin }: { tool: any; onRequireLogin: () => v
 
   const CardContent = (
     <div
-      className={`relative bg-white/10 backdrop-blur-2xl rounded-[2rem] p-10 shadow-2xl border border-white/20 transition-all duration-500 overflow-hidden ${
+      className={`relative h-full flex flex-col justify-between bg-white/10 backdrop-blur-2xl rounded-[2rem] p-7 md:p-8 shadow-2xl border border-white/20 transition-all duration-500 overflow-hidden ${
         tool.isComingSoon
           ? 'opacity-70 grayscale-[30%]'
-          : 'hover:shadow-[0_20px_80px_rgba(20,184,166,0.3)] hover:-translate-y-2 hover:border-white/40'
+          : 'hover:shadow-[0_20px_80px_rgba(20,184,166,0.3)] hover:-translate-y-1.5 hover:border-white/40'
       }`}
     >
       {!tool.isComingSoon && (
@@ -804,36 +781,38 @@ function ToolCard({ tool, onRequireLogin }: { tool: any; onRequireLogin: () => v
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] pointer-events-none"></div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-start gap-6 mb-6">
-        <div
-          className={`w-16 h-16 shrink-0 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner transition-transform duration-500 ${
-            !tool.isComingSoon && 'group-hover:scale-110 group-hover:rotate-3'
-          }`}
-        >
-          {tool.icon}
-        </div>
-        <div className="flex-1 w-full">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-slate-400 block">{tool.type}</span>
-            {tool.isComingSoon && (
-              <span className="px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-300 bg-amber-500/20 border border-amber-500/30 rounded-full shadow-sm">
-                Coming Soon
-              </span>
-            )}
-            {!tool.isComingSoon && tool.price && (
-              <span className="px-3 py-1 text-[12px] font-bold tracking-widest text-white bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full shadow-sm">
-                ₹{tool.price}
-              </span>
-            )}
+      <div>
+        <div className="flex flex-col sm:flex-row sm:items-start gap-5 mb-5">
+          <div
+            className={`w-14 h-14 shrink-0 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner transition-transform duration-500 ${
+              !tool.isComingSoon && 'group-hover:scale-110 group-hover:rotate-3'
+            }`}
+          >
+            {tool.icon}
           </div>
-          <h3 className="text-3xl font-extrabold text-white tracking-tight drop-shadow-sm">{tool.title}</h3>
+          <div className="flex-1 w-full">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-slate-400 block">{tool.type}</span>
+              {tool.isComingSoon && (
+                <span className="px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-300 bg-amber-500/20 border border-amber-500/30 rounded-full shadow-sm">
+                  Coming Soon
+                </span>
+              )}
+              {!tool.isComingSoon && tool.price && (
+                <span className="px-3 py-1 text-[12px] font-bold tracking-widest text-white bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full shadow-sm">
+                  ₹{tool.price}
+                </span>
+              )}
+            </div>
+            <h3 className="text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">{tool.title}</h3>
+          </div>
         </div>
+
+        <p className="text-base text-slate-300 font-medium leading-relaxed">{tool.description}</p>
       </div>
 
-      <p className="text-lg text-slate-300 font-medium leading-relaxed">{tool.description}</p>
-
       <div
-        className={`mt-8 flex items-center gap-3 text-sm font-bold ${
+        className={`mt-6 pt-4 border-t border-white/10 flex items-center gap-3 text-sm font-bold ${
           tool.isComingSoon ? 'text-slate-500' : 'text-slate-300 group-hover:text-white transition-colors'
         }`}
       >
@@ -862,16 +841,16 @@ function ToolCard({ tool, onRequireLogin }: { tool: any; onRequireLogin: () => v
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 50 }}
+      initial={{ opacity: 0, y: 28 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-100px' }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-      className={tool.isComingSoon ? '' : 'group'}
+      viewport={{ once: true, margin: '-40px' }}
+      transition={{ duration: 0.45, ease: 'easeOut' }}
+      className={`h-full ${tool.isComingSoon ? '' : 'group'}`}
     >
       {tool.isComingSoon ? (
-        <div className="block w-full cursor-not-allowed">{CardContent}</div>
+        <div className="block w-full h-full cursor-not-allowed">{CardContent}</div>
       ) : (
-        <Link to={tool.link} className="block w-full">
+        <Link to={tool.link} className="block w-full h-full">
           {CardContent}
         </Link>
       )}

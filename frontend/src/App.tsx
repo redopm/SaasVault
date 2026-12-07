@@ -152,7 +152,7 @@ function PitchKingHome() {
           style={{ animationDuration: '5s', animationDelay: '1s' }}
         ></div>
 
-        <div className="text-center relative z-10 px-4 mt-12">
+        <div className="text-center relative z-10 px-4 mt-8">
           <div className="inline-block mb-6 px-5 py-2 rounded-full bg-white/60 backdrop-blur-xl border border-teal-100 shadow-sm text-sm font-bold text-secondary uppercase tracking-wider">
             The New Standard for Pitch Decks
           </div>
@@ -163,7 +163,7 @@ function PitchKingHome() {
             Get an Investor-Ready Pitch Deck in 5 Minutes. Premium designs, AI copy-polish, and bulletproof PDF & PPTX exports.
           </p>
 
-          <div className="flex flex-col sm:flex-row justify-center gap-4 mb-20">
+          <div className="flex flex-col sm:flex-row justify-center gap-4 mb-10">
             <Link
               to="/onboarding"
               className="inline-block px-8 py-4 bg-gradient-to-r from-primary to-secondary text-white font-bold rounded-2xl shadow-lg hover:shadow-xl hover:shadow-primary/30 transition-all transform hover:-translate-y-1"
@@ -178,7 +178,7 @@ function PitchKingHome() {
             </Link>
           </div>
 
-          <a href="#faq" className="text-slate-400 flex flex-col items-center hover:text-primary transition-colors">
+          <a href="#faq" className="mt-6 text-slate-500 flex flex-col items-center hover:text-primary transition-colors">
             <motion.div
               animate={{ y: [0, 10, 0] }}
               transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
@@ -190,9 +190,7 @@ function PitchKingHome() {
           </a>
         </div>
 
-        <div className="absolute bottom-0 left-0 w-full">
-          <OceanWave />
-        </div>
+        <OceanWave className="z-10" />
       </div>
 
       <YCDeckShowcase />
@@ -259,10 +257,8 @@ function TrackedRoutes() {
   usePageTracking();
 
   return (
-    <div className="min-h-screen relative font-sans text-white overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-50">
-      <div className="fixed inset-0 z-0 bg-[#0B1121]">
-        <OceanWave />
-      </div>
+    <div className="min-h-screen relative font-sans text-white overflow-x-clip selection:bg-cyan-500/30 selection:text-cyan-50">
+      <div className="fixed inset-0 z-0 bg-[#0B1121]" />
 
       <div className="relative z-10 min-h-screen">
         <Suspense fallback={<PageLoader />}>
